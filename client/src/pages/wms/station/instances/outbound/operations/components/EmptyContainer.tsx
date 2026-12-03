@@ -1,7 +1,7 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import style from "./index.module.scss"
+import "./index.module.scss"
 
 interface EmptyContainerProps {
     /** configured work location code, e.g. JH01 */
@@ -34,8 +34,8 @@ const EmptyContainer: React.FC<EmptyContainerProps> = (props) => {
                 : undefined
 
     return (
-        <div className={style["empty-container"]} data-testid="containerAreaEmpty">
-            <div className={style["empty-container__art"]} aria-hidden="true">
+        <div className="empty-container" data-testid="containerAreaEmpty">
+            <div className="empty-container__art" aria-hidden="true">
                 <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect
                         x="18"
@@ -72,7 +72,7 @@ const EmptyContainer: React.FC<EmptyContainerProps> = (props) => {
                         strokeWidth="1.4"
                     />
                     <rect
-                        className={style["empty-container__target"]}
+                        className="empty-container__target"
                         x="63"
                         y="55"
                         width="34"
@@ -92,11 +92,11 @@ const EmptyContainer: React.FC<EmptyContainerProps> = (props) => {
                 </svg>
             </div>
 
-            <div className={style["empty-container__copy"]}>
-                <div className={style["empty-container__title"]}>{title}</div>
-                <div className={style["empty-container__hint"]}>{hint}</div>
+            <div className="empty-container__copy">
+                <div className="empty-container__title">{title}</div>
+                <div className="empty-container__hint">{hint}</div>
                 {workLocationCode && (
-                    <div className={style["empty-container__meta"]}>
+                    <div className="empty-container__meta">
                         <span>{t("outbound.station.containerArea.workLocation")}</span>
                         <b>{workLocationCode}</b>
                         {typeLabel && <span>· {typeLabel}</span>}
