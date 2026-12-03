@@ -1090,6 +1090,13 @@
     "outbound.station.step.bindingContainer": "Binding container",
     "outbound.station.step.picking": "Product confirmation",
     "outbound.station.step.dispatch": "Sowing",
+    "outbound.station.containerArea.waitContainer": "Waiting for container",
+    "outbound.station.containerArea.waitContainerHint": "The source container will appear here once the robot delivers it",
+    "outbound.station.containerArea.noTask": "No picking tasks",
+    "outbound.station.containerArea.noTaskHint": "The source container will appear here after an order is put on the wall and a transfer container is bound",
+    "outbound.station.containerArea.workLocation": "Work location",
+    "outbound.station.containerArea.robot": "Robot",
+    "outbound.station.containerArea.bufferShelving": "Buffer shelving",
 
     "receive.station.title": "Receiving",
     "receive.station.orderArea.div.skuKindNumber": "Total SKU count/Received/Pending",

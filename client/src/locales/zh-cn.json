@@ -1090,6 +1090,13 @@
     "outbound.station.step.bindingContainer": "绑定容器",
     "outbound.station.step.picking": "商品确认",
     "outbound.station.step.dispatch": "播种",
+    "outbound.station.containerArea.waitContainer": "等待容器到达",
+    "outbound.station.containerArea.waitContainerHint": "机器人送达后，源容器会显示在这里",
+    "outbound.station.containerArea.noTask": "暂无待拣任务",
+    "outbound.station.containerArea.noTaskHint": "订单上墙并绑定周转箱后，源容器会显示在这里",
+    "outbound.station.containerArea.workLocation": "工作位",
+    "outbound.station.containerArea.robot": "机器人",
+    "outbound.station.containerArea.bufferShelving": "缓存货架",
 
     "receive.station.title": "收货",
     "receive.station.orderArea.div.skuKindNumber": "品项总数/已收/待收",
