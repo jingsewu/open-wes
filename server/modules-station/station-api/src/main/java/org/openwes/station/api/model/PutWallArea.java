@@ -3,15 +3,24 @@ package org.openwes.station.api.model;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.openwes.wes.api.basic.constants.PageFieldEnum;
+import org.openwes.wes.api.basic.constants.PutWallLocationEnum;
 import org.openwes.wes.api.basic.constants.PutWallSlotStatusEnum;
 import org.openwes.wes.api.basic.dto.PutWallDTO;
 import org.openwes.wes.api.basic.dto.PutWallSlotDTO;
 import org.openwes.wes.api.basic.dto.PutWallTagConfigDTO;
+import org.openwes.wes.api.basic.dto.WorkStationConfigDTO;
+import org.openwes.wes.api.task.dto.OperationTaskDTO;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Data
 @NoArgsConstructor
@@ -66,17 +75,126 @@ public class PutWallArea {
     }
 
     /**
-     * Mark BOUND slots that hold PROCESSING tasks as DISPATCH (待分拨). The DB has
-     * no DISPATCH state — it is a station-side, in-cache transition applied after
-     * the SKU is scanned so the operator can tap the slot to confirm the pick.
+     * Copy the work station configuration that feeds the put wall view into the cache.
+     * This composition used to happen in the removed view layer; the cache is now the
+     * API response, so it must carry the tag colors, display style and wall ordering.
      */
-    public void markDispatch(Set<String> slotCodes) {
-        if (putWallViews == null || slotCodes == null || slotCodes.isEmpty()) return;
+    public void applyConfig(WorkStationConfigDTO workStationConfig) {
+        WorkStationConfigDTO.PickingStationConfigDTO pickingConfig = workStationConfig.getPickingStationConfig();
+        this.putWallDisplayStyle = "merge";
+
+        PutWallTagConfigDTO tagConfig = pickingConfig.getPutWallTagConfig();
+        if (tagConfig == null) {
+            tagConfig = new PutWallTagConfigDTO();
+            tagConfig.initialize();
+        }
+        this.putWallTagConfigDTO = tagConfig;
+
+        if (putWallViews == null) return;
+        if (StringUtils.isEmpty(activePutWallCode)) {
+            putWallViews.forEach(putWall -> putWall.setActive(true));
+        } else {
+            syncActiveWall();
+        }
+        putWallViews.forEach(putWall -> {
+            if (PutWallLocationEnum.LEFT.name().equals(putWall.getLocation())) {
+                putWall.setDisplayOrder(pickingConfig.getLeftPutWallDisplayOrder());
+            } else if (PutWallLocationEnum.RIGHT.name().equals(putWall.getLocation())) {
+                putWall.setDisplayOrder(pickingConfig.getRightPutWallDisplayOrder());
+            }
+        });
+    }
+
+    /**
+     * Rebuild the per-slot task descriptions from the current processing tasks,
+     * mirroring what the removed view layer did: BOUND slots holding processing
+     * tasks become DISPATCH (待分拨), and each such slot shows its configured fields
+     * (quantity / priority). Slots without processing tasks lose their description.
+     */
+    public void refreshDispatchInfo(List<OperationTaskDTO> processingTasks, WorkStationConfigDTO workStationConfig) {
+        if (putWallViews == null) return;
+
+        Map<String, List<OperationTaskDTO>> tasksBySlot = tasksOfCurrentContainer(processingTasks).stream()
+                .filter(task -> StringUtils.isNotEmpty(task.getTargetLocationCode()))
+                .collect(Collectors.groupingBy(OperationTaskDTO::getTargetLocationCode));
+
         putWallViews.stream()
-                .flatMap(pw -> pw.getPutWallSlots().stream())
-                .filter(slot -> slotCodes.contains(slot.getPutWallSlotCode()))
-                .filter(slot -> PutWallSlotStatusEnum.BOUND == slot.getPutWallSlotStatus())
-                .forEach(slot -> slot.setPutWallSlotStatus(PutWallSlotStatusEnum.DISPATCH));
+                .flatMap(putWall -> putWall.getPutWallSlots().stream())
+                .forEach(slot -> {
+                    List<OperationTaskDTO> tasks = tasksBySlot.get(slot.getPutWallSlotCode());
+                    if (CollectionUtils.isEmpty(tasks)) {
+                        slot.setPutWallSlotDesc(null);
+                        slot.setQtyDispatched(null);
+                        return;
+                    }
+                    if (PutWallSlotStatusEnum.BOUND == slot.getPutWallSlotStatus()) {
+                        slot.setPutWallSlotStatus(PutWallSlotStatusEnum.DISPATCH);
+                    }
+                    slot.setQtyDispatched(tasks.stream().mapToInt(OperationTaskDTO::getRequiredQty).sum());
+                    slot.setPutWallSlotDesc(buildPutWallSlotDesc(workStationConfig, tasks));
+                });
+    }
+
+    /**
+     * The view layer only described the tasks of the container slot currently being
+     * picked; keep that behaviour so quantities from other containers are not mixed in.
+     */
+    private List<OperationTaskDTO> tasksOfCurrentContainer(List<OperationTaskDTO> processingTasks) {
+        if (CollectionUtils.isEmpty(processingTasks)) {
+            return Collections.emptyList();
+        }
+        String currentSourceSlot = processingTasks.get(0).getSourceContainerSlot();
+        if (StringUtils.isEmpty(currentSourceSlot)) {
+            return processingTasks;
+        }
+        return processingTasks.stream()
+                .filter(task -> currentSourceSlot.equals(task.getSourceContainerSlot()))
+                .toList();
+    }
+
+    private List<WorkStationConfigDTO.PageFieldConfig> buildPutWallSlotDesc(
+            WorkStationConfigDTO workStationConfig, List<OperationTaskDTO> tasks) {
+        if (workStationConfig == null) {
+            return Collections.emptyList();
+        }
+        List<WorkStationConfigDTO.PageFieldConfig> fields =
+                workStationConfig.getPickingStationConfig().getPutWallSlotFields();
+        if (CollectionUtils.isEmpty(fields)) {
+            return Collections.emptyList();
+        }
+        return fields.stream()
+                .filter(WorkStationConfigDTO.PageFieldConfig::isDisplay)
+                .map(field -> toPutWallSlotDesc(field, tasks))
+                .toList();
+    }
+
+    private WorkStationConfigDTO.PageFieldConfig toPutWallSlotDesc(
+            WorkStationConfigDTO.PageFieldConfig pageFieldConfig, List<OperationTaskDTO> tasks) {
+        WorkStationConfigDTO.PageFieldConfig slotField = new WorkStationConfigDTO.PageFieldConfig();
+        slotField.setFieldName(pageFieldConfig.getFieldName());
+        slotField.setFieldDesc(pageFieldConfig.getFieldDesc());
+        slotField.setDisplay(pageFieldConfig.isDisplay());
+        slotField.setColor(pageFieldConfig.getColor());
+        slotField.setBold(pageFieldConfig.isBold());
+
+        if (PageFieldEnum.MAX_PRIORITY.getFieldName().equals(slotField.getFieldName())) {
+            int maxPriority = tasks.stream()
+                    .map(OperationTaskDTO::getPriority)
+                    .filter(Objects::nonNull)
+                    .max(Integer::compareTo)
+                    .orElse(0);
+            slotField.setFieldValue(String.valueOf(maxPriority));
+        } else if (PageFieldEnum.REQUIRED_QTY.getFieldName().equals(slotField.getFieldName())) {
+            slotField.setFieldValue(String.valueOf(tasks.stream()
+                    .mapToInt(OperationTaskDTO::getRequiredQty).sum()));
+        } else if (PageFieldEnum.TO_BE_OPERATED_QTY.getFieldName().equals(slotField.getFieldName())) {
+            slotField.setFieldValue(String.valueOf(tasks.stream()
+                    .mapToInt(OperationTaskDTO::getToBeOperatedQty).sum()));
+        } else if (PageFieldEnum.OPERATED_QTY.getFieldName().equals(slotField.getFieldName())) {
+            slotField.setFieldValue(String.valueOf(tasks.stream()
+                    .mapToInt(OperationTaskDTO::getOperatedQty).sum()));
+        }
+        return slotField;
     }
 
     /**
@@ -90,7 +208,13 @@ public class PutWallArea {
             slot.setPickingOrderId(slotDTO.getPickingOrderId());
             slot.setTransferContainerCode(slotDTO.getTransferContainerCode());
             slot.setTransferContainerRecordId(slotDTO.getTransferContainerRecordId());
-            slot.setQtyDispatched(slotDTO.getQtyDispatched());
+            if (PutWallSlotStatusEnum.DISPATCH == slotDTO.getPutWallSlotStatus()) {
+                slot.setQtyDispatched(slotDTO.getQtyDispatched());
+            } else {
+                // The ordered task fields are only valid while the slot is DISPATCH.
+                slot.setQtyDispatched(null);
+                slot.setPutWallSlotDesc(null);
+            }
         });
     }
 

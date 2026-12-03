@@ -291,6 +291,8 @@ export interface WorkLocationSlotsItem {
     enable: boolean
     workLocationCode: string
     arrivedContainer: ArrivedContainer
+    /** container slots the current picking task is working on */
+    activeSlotCodes?: string[]
 }
 
 export interface WorkLocationViews {

@@ -40,6 +40,8 @@ public class OutboundWorkStationCache extends WorkStationCache {
     public void operate() {
         this.chooseArea = null;
         getSkuArea().removeCompletedTasks();
+        getPutWallArea().refreshDispatchInfo(getSkuArea().getProcessingTasks(), getWorkStationConfig());
+        getWorkLocationArea().refreshActiveContainerSlots(getSkuArea().getProcessingTasks());
 
         if (!getSkuArea().getProcessingTasks().isEmpty()) {
             Set<String> processingSlotCodes = getSkuArea().getProcessingTasks().stream()
@@ -117,6 +119,9 @@ public class OutboundWorkStationCache extends WorkStationCache {
         Map<Long, Integer> taskAbnormalQtyMap = handleTasks.stream()
                 .collect(Collectors.toMap(ReportAbnormalDTO.HandleTask::getTaskId, ReportAbnormalDTO.HandleTask::getAbnormalQty));
         getSkuArea().reportAbnormal(taskAbnormalQtyMap);
+        // abnormal reporting changes the remaining pick quantity shown on the wall
+        getPutWallArea().refreshDispatchInfo(getSkuArea().getProcessingTasks(), getWorkStationConfig());
+        getWorkLocationArea().refreshActiveContainerSlots(getSkuArea().getProcessingTasks());
     }
 
     public OperationTaskDTO getFirstOperationTaskDTO() {
@@ -143,9 +148,10 @@ public class OutboundWorkStationCache extends WorkStationCache {
 
         // Bound slots that hold a PROCESSING task become DISPATCH so the operator
         // can tap them to confirm the pick (the frontend only allows tapping
-        // DISPATCH / WAITING_SEAL slots).
-        getPutWallArea().markDispatch(getSkuArea().getProcessingTasks().stream()
-                .map(OperationTaskDTO::getTargetLocationCode).collect(Collectors.toSet()));
+        // DISPATCH / WAITING_SEAL slots), and they expose the configured task
+        // fields (quantity / priority) on the wall.
+        getPutWallArea().refreshDispatchInfo(getSkuArea().getProcessingTasks(), getWorkStationConfig());
+        getWorkLocationArea().refreshActiveContainerSlots(getSkuArea().getProcessingTasks());
     }
 
     @Override

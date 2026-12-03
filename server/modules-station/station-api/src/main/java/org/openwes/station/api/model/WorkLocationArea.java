@@ -3,7 +3,10 @@ package org.openwes.station.api.model;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.openwes.station.api.constants.ProcessStatusEnum;
+import org.openwes.wes.api.task.dto.OperationTaskDTO;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -160,6 +163,24 @@ public class WorkLocationArea {
                     });
         }
         return removed;
+    }
+
+    /**
+     * Highlight the container slot the operator is currently picking from.
+     * The old view layer applied this on every view build; with the cache as the
+     * API response it has to be maintained by the domain instead.
+     */
+    public void refreshActiveContainerSlots(List<OperationTaskDTO> processingTasks) {
+        if (workLocationViews == null) return;
+        if (CollectionUtils.isEmpty(processingTasks)) {
+            setActiveContainerSlots(null, null, Collections.emptySet());
+            return;
+        }
+        OperationTaskDTO firstTask = processingTasks.get(0);
+        Set<String> slotCodes = StringUtils.isEmpty(firstTask.getSourceContainerSlot())
+                ? Collections.emptySet()
+                : Set.of(firstTask.getSourceContainerSlot());
+        setActiveContainerSlots(firstTask.getSourceContainerCode(), firstTask.getSourceContainerFace(), slotCodes);
     }
 
     public void setActiveContainerSlots(String containerCode, String face, Set<String> slotCodes) {

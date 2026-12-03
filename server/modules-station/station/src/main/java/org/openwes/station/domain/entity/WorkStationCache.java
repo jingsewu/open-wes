@@ -138,6 +138,9 @@ public class WorkStationCache {
     private PutWallArea buildPutWallArea(WorkStationDTO dto) {
         PutWallArea area = new PutWallArea();
         area.setPutWallViews(dto.getPutWalls());
+        // The cache is the API response; it must carry the display configuration
+        // that the removed view layer used to copy onto the put wall area.
+        area.applyConfig(getWorkStationConfig());
         return area;
     }
 
@@ -153,6 +156,9 @@ public class WorkStationCache {
     public void updateConfiguration(WorkStationConfigDTO workStationConfigDTO) {
         log.info("work station: {} code: {} update configuration: {}", this.id, this.stationCode, workStationConfigDTO);
         this.workStationConfig = workStationConfigDTO;
+        if (this.putWallArea != null) {
+            this.putWallArea.applyConfig(workStationConfigDTO);
+        }
     }
 
     public void addTip(Tip tip) {

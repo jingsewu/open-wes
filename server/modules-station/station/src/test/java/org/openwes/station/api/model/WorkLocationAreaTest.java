@@ -3,6 +3,7 @@ package org.openwes.station.api.model;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openwes.station.api.constants.ProcessStatusEnum;
+import org.openwes.wes.api.task.dto.OperationTaskDTO;
 
 import java.util.*;
 
@@ -134,6 +135,37 @@ class WorkLocationAreaTest {
         Set<String> newSlotCodes = Set.of("cell-3");
         area.setActiveContainerSlots("C-1", "A", newSlotCodes);
         assertEquals(newSlotCodes, slot.getActiveSlotCodes());
+    }
+
+    @Test
+    void refreshActiveContainerSlots_highlightsTheSlotBeingPicked() {
+        ArrivedContainerCache container = createContainer("C-1", "slot-1", "wl-1", "group-A", ProcessStatusEnum.PROCESSING);
+        container.setFace("A");
+        area.placeContainer(container);
+
+        OperationTaskDTO task = new OperationTaskDTO();
+        task.setSourceContainerCode("C-1");
+        task.setSourceContainerFace("A");
+        task.setSourceContainerSlot("cell-9");
+
+        area.refreshActiveContainerSlots(List.of(task));
+
+        WorkLocationArea.WorkLocationSlot active = area.getWorkLocationViews().get(0).getWorkLocationSlots().get(0);
+        WorkLocationArea.WorkLocationSlot other = area.getWorkLocationViews().get(0).getWorkLocationSlots().get(1);
+        assertEquals(Set.of("cell-9"), active.getActiveSlotCodes());
+        assertNull(other.getActiveSlotCodes());
+    }
+
+    @Test
+    void refreshActiveContainerSlots_clearsWhenNoTasksRemain() {
+        ArrivedContainerCache container = createContainer("C-1", "slot-1", "wl-1", "group-A", ProcessStatusEnum.PROCESSING);
+        container.setFace("A");
+        area.placeContainer(container);
+        area.setActiveContainerSlots("C-1", "A", Set.of("cell-9"));
+
+        area.refreshActiveContainerSlots(Collections.emptyList());
+
+        assertNull(area.getWorkLocationViews().get(0).getWorkLocationSlots().get(0).getActiveSlotCodes());
     }
 
     @Test

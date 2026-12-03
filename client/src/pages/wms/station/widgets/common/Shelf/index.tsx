@@ -6,7 +6,9 @@ const {Title} = Typography
 
 export interface MaterialProps {
     onActionDispatch?: (value: any) => void
-    arrivedContainer: SubContainerInterface
+    arrivedContainer?: SubContainerInterface
+    /** overrides arrivedContainer.activeSlotCodes when the server keeps them on the slot */
+    activeSlotCodes?: string[]
     allowContainer?: boolean
     showSlotCode?: boolean
     showAllSlots?: boolean
@@ -39,16 +41,18 @@ interface SubContainerListFace {
 const MaterialRack = (props: MaterialProps) => {
     const {
         arrivedContainer,
+        activeSlotCodes: slotActiveSlotCodes,
         showAllSlots,
         onActionDispatch
     } = props
     const {
-        activeSlotCodes = [],
+        activeSlotCodes: containerActiveSlotCodes = [],
         containerCode,
         containerSpec,
         disabledSlotCodes = [],
         recommendSlotCodes = []
     } = arrivedContainer || {}
+    const activeSlotCodes = slotActiveSlotCodes ?? containerActiveSlotCodes
     return (
         <div className="d-flex flex-col items-center w-full h-full">
             <Title level={4}>{containerCode}</Title>

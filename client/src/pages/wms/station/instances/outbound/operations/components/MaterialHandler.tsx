@@ -13,17 +13,21 @@ const MaterialHandler = (
 ) => {
     const { workStationEvent, onActionDispatch } = useWorkStation()
 
-    const workLocationArea = workStationEvent?.workLocationArea
-    const containerViews = workLocationArea?.workLocationViews?.find(
-        (item) => item.enable
-    )
-    const { workLocationSlots = [] } = containerViews || {}
-    const arrivedContainer = workLocationSlots?.[0]?.arrivedContainer
+    const workLocationViews =
+        workStationEvent?.workLocationArea?.workLocationViews || []
+    // A workstation can define several work locations; the arrived container may
+    // not sit on the first slot of the first enabled view, so look it up instead
+    // of assuming index 0.
+    const slots = workLocationViews
+        .filter((view) => view.enable)
+        .flatMap((view) => view.workLocationSlots || [])
+    const activeSlot = slots.find((slot) => slot.arrivedContainer)
 
     return (
         <MaterialRack
             onActionDispatch={onActionDispatch}
-            arrivedContainer={arrivedContainer}
+            arrivedContainer={activeSlot?.arrivedContainer}
+            activeSlotCodes={activeSlot?.activeSlotCodes}
         />
     )
 }
