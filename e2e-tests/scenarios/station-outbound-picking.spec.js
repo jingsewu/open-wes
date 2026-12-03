@@ -51,6 +51,10 @@ test.describe('Station — Outbound Picking Flow', () => {
     await page.waitForURL((u) => u.pathname === '/wms/workStation/outbound', { timeout: 25_000 });
     await page.waitForSelector('input[data-testid="scanSkuCode"]', { timeout: 20_000 });
 
+    // The robot has not delivered a source container yet, so the container
+    // area must render its standby instead of a blank card.
+    await expect(page.getByTestId('containerAreaEmpty')).toBeVisible({ timeout: 15_000 });
+
     // ----- Step 3: Bind a transfer container to the slot -----
     // The put-wall has an invisible scan input; scanning the slot code selects
     // the slot, then scanning the container code binds it.
@@ -82,6 +86,13 @@ test.describe('Station — Outbound Picking Flow', () => {
     console.log(`[setup] source container: ${sourceContainer}`);
     await station.containerArrived(sourceContainer);
     await page.waitForTimeout(2000);
+
+    // The arrived container must replace the standby and be visible in the
+    // container area (the shelf renders the container code as its title).
+    await expect(page.getByTestId('containerAreaEmpty')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: sourceContainer, exact: true })
+    ).toBeVisible({ timeout: 15_000 });
 
     // ----- Step 5: Scan the SKU in the SKU area -----
     const skuInput = page.locator('input[data-testid="scanSkuCode"]');
