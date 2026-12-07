@@ -1,10 +1,10 @@
-.container {
+.empty-container-handler {
   display: inline-flex;
   flex-direction: column;
   align-content: center;
   justify-content: center;
 
-  .btn {
+  &__btn {
     height: 56px;
     padding: 0 24px;
     margin-top: 16px;

@@ -1097,6 +1097,8 @@
     "outbound.station.containerArea.workLocation": "工作位",
     "outbound.station.containerArea.robot": "机器人",
     "outbound.station.containerArea.bufferShelving": "缓存货架",
+    "outbound.station.containerArea.statusPicking": "待拣",
+    "outbound.station.containerArea.statusReady": "就位",
 
     "receive.station.title": "收货",
     "receive.station.orderArea.div.skuKindNumber": "品项总数/已收/待收",

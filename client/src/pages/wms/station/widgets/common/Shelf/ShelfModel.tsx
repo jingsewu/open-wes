@@ -14,7 +14,6 @@ const ShelfModel = (props: any) => {
         showLevel = true,
         onActionDispatch
     } = props
-    console.log("containerSlotSpecs", containerSlotSpecs)
     const level = containerSlotSpecs
         ? containerSlotSpecs.reduce(
             (pre: number, cur: ContainerSlotSpecsItem) => {
@@ -56,34 +55,41 @@ const ShelfModel = (props: any) => {
     })
 
     const list = activeSlotCodes && !showAllSlots ? showLevels : shelfList
-
+    // The shelf components are styled with inline layout styles: this project
+    // does not ship the tailwind-style utility classes (flex-col, w-full,
+    // h-full, flex-1, ...) that these widgets were written against.
     return (
         <div
-            className="d-flex flex-1 justify-around	w-full overflow-hidden"
-            style={{flexDirection: "column-reverse"}}
+            style={{
+                display: "flex",
+                flex: 1,
+                flexDirection: "column-reverse",
+                gap: 8,
+                width: "100%",
+                minHeight: 0,
+                overflow: "hidden"
+            }}
         >
             {list.map((item, index) => {
-                const selectArr = item?.find((val: ContainerSlotSpecsItem) =>
-                    activeSlotCodes?.includes(val.containerSlotSpecCode)
-                )
+                const rowLevel = item?.[0]?.locLevel
                 return (
                     <div
-                        className="d-flex gap-1"
-                        key={index}
-                        style={{height: 100 / list.length + "%"}}
+                        style={{
+                            display: "flex",
+                            flex: 1,
+                            gap: 8,
+                            minHeight: 0
+                        }}
+                        key={rowLevel ?? `row-${index}`}
                     >
-                        {}
                         <Shelf
                             item={item}
-                            index={index}
                             activeSlotCodes={activeSlotCodes}
                             disabledSlotCodes={disabledSlotCodes}
                             recommendSlotCodes={recommendSlotCodes}
                             onActionDispatch={onActionDispatch}
                             type="CONTAINER"
                         />
-
-                        {}
                     </div>
                 )
             })}

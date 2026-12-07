@@ -1097,6 +1097,8 @@
     "outbound.station.containerArea.workLocation": "Work location",
     "outbound.station.containerArea.robot": "Robot",
     "outbound.station.containerArea.bufferShelving": "Buffer shelving",
+    "outbound.station.containerArea.statusPicking": "Picking",
+    "outbound.station.containerArea.statusReady": "Ready",
 
     "receive.station.title": "Receiving",
     "receive.station.orderArea.div.skuKindNumber": "Total SKU count/Received/Pending",

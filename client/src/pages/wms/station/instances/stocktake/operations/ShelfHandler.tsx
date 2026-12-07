@@ -21,8 +21,9 @@ export const valueFilter = (data?: WorkStationView): ContainerPanelValue => {
     if (!data) return {}
 
     const workLocations = data.workLocationArea?.workLocationViews || []
-    const slots = workLocations.flatMap(
-        (workLocation) => workLocation.workLocationSlots || []
+    // MobX ObservableArrays are not real arrays to flatMap; flatten real arrays.
+    const slots = workLocations.flatMap((workLocation) =>
+        Array.from(workLocation.workLocationSlots || [])
     )
     const task = data.skuArea?.operationViews?.[0]?.operationTaskDTOs?.[0]
     const activeSlot =

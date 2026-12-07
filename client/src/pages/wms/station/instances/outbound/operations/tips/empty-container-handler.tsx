@@ -1,6 +1,6 @@
 import {Result} from "antd"
 import React from "react"
-import styles from "./empty-container.module.scss"
+import "./empty-container.module.scss"
 
 const dictionary = JSON.parse(localStorage.getItem("dictionary") || "{}")
 
@@ -25,11 +25,11 @@ export default function EmptyContainerHandler(props: any) {
 
     const getButtons = () => {
         return (
-            <div className={styles["container"]}>
+            <div className="empty-container-handler">
                 {containerOperationTypeEnums.map((item: any) => {
                     return (
                         <div
-                            className={styles["btn"]}
+                            className="empty-container-handler__btn"
                             key={item}
                             onClick={handleConfirm.bind(
                                 null,

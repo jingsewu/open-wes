@@ -36,9 +36,12 @@ const Layout = observer((props: StocktakeLayoutProps) => {
     const views = workStationEvent?.skuArea?.operationViews || []
     const hasTasks = views.length > 0
     const activeTask = views[0]?.operationTaskDTOs?.[0]
+    // workLocationViews is a MobX ObservableArray, which Array.isArray() does not
+    // recognise; native flatMap leaves its ObservableArray slots nested. Copy the
+    // slot list into a real array before flattening.
     const workLocationSlots = (
         workStationEvent?.workLocationArea?.workLocationViews || []
-    ).flatMap((view) => view.workLocationSlots || [])
+    ).flatMap((view) => Array.from(view.workLocationSlots || []))
     const arrivedContainer =
         workLocationSlots.find(
             (slot) =>

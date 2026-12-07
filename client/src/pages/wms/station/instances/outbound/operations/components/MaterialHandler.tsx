@@ -11,21 +11,23 @@ export interface ContainerHandlerConfirmProps {
 const MaterialHandler = (
     props: OperationProps<WorkLocationViews, ContainerHandlerConfirmProps>
 ) => {
-    const { workStationEvent, onActionDispatch } = useWorkStation()
+    const { workStationEvent } = useWorkStation()
 
     const workLocationViews =
         workStationEvent?.workLocationArea?.workLocationViews || []
     // A workstation can define several work locations; the arrived container may
     // not sit on the first slot of the first enabled view, so look it up instead
     // of assuming index 0.
+    // The view lives in the MobX store, so workLocationSlots is an ObservableArray.
+    // Array.isArray() is false for those and native flatMap would keep the array
+    // nested instead of flattening it — copy each slot list into a real array.
     const slots = workLocationViews
         .filter((view) => view.enable)
-        .flatMap((view) => view.workLocationSlots || [])
+        .flatMap((view) => Array.from(view.workLocationSlots || []))
     const activeSlot = slots.find((slot) => slot.arrivedContainer)
 
     return (
         <MaterialRack
-            onActionDispatch={onActionDispatch}
             arrivedContainer={activeSlot?.arrivedContainer}
             activeSlotCodes={activeSlot?.activeSlotCodes}
         />
