@@ -37,6 +37,7 @@ logs/
 
 # Misc
 client/build/README.md
+/test-results/
 
 # AI tooling artifacts (local only)
 .superpowers/
