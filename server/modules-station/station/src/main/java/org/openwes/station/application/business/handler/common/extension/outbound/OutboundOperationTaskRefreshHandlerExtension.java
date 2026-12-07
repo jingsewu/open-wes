@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.openwes.station.api.model.Tip;
 import org.openwes.station.api.constants.ChooseAreaEnum;
+import org.openwes.station.application.business.model.EmptyContainerHandleTipData;
 import org.openwes.station.application.business.handler.common.OperationTaskRefreshHandler;
 import org.openwes.station.api.model.ArrivedContainerCache;
 import org.openwes.station.domain.entity.OutboundWorkStationCache;
@@ -82,7 +83,11 @@ public class OutboundOperationTaskRefreshHandlerExtension
         tip.setTipType(Tip.TipTypeEnum.EMPTY_CONTAINER_HANDLE_TIP);
         tip.setType(Tip.TipShowTypeEnum.CONFIRM.getValue());
         tip.setTipCode(UUID.randomUUID().toString());
-        tip.setData(containerCode);
+        // The client merges tip.data into the tip component's value object, so
+        // data must be a JSON object — a bare string loses containerCode.
+        // A typed POJO is required: the work station cache is persisted through
+        // Spring Data Redis, which cannot map a JDK Map held in an Object field.
+        tip.setData(new EmptyContainerHandleTipData(containerCode));
 
         workStationCache.addTip(tip);
         workStationCache.setChooseArea(ChooseAreaEnum.TIPS);

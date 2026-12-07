@@ -184,6 +184,14 @@ public class WorkStationCache {
         this.tips.removeIf(tip -> tip.getTipCode().equals(tipCode));
     }
 
+    public void closeTipsOfType(Tip.TipTypeEnum tipType) {
+        log.info("work station: {} code: {} close tip of type: {}", this.id, this.stationCode, tipType);
+        if (this.tips == null) {
+            return;
+        }
+        this.tips.removeIf(tip -> tip.getTipType() == tipType);
+    }
+
     public void scanBarcode(String barcode) {
         log.info("work station: {} code: {} scan barcode: {}", this.id, this.stationCode, barcode);
         if (this.skuArea == null) {

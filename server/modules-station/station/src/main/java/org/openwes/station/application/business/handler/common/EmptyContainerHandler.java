@@ -6,6 +6,7 @@ import org.openwes.station.api.constants.ApiCodeEnum;
 import org.openwes.station.application.business.handler.IBusinessHandler;
 import org.openwes.station.application.business.handler.event.EmptyContainerHandleEvent;
 import org.openwes.station.api.model.ArrivedContainerCache;
+import org.openwes.station.api.model.Tip;
 import org.openwes.station.domain.entity.WorkStationCache;
 import org.openwes.station.domain.repository.WorkStationCacheRepository;
 import org.openwes.station.domain.service.WorkStationService;
@@ -38,9 +39,15 @@ public class EmptyContainerHandler implements IBusinessHandler<EmptyContainerHan
 
         List<ArrivedContainerCache> leavingContainers = workStationCache.getWorkLocationArea().getAllContainers()
                 .stream().filter(v -> v.getContainerCode().equals(event.getContainerCode())).toList();
-        equipmentService.containerLeave(leavingContainers, ContainerOperationTypeEnum.MOVE_OUT);
+        // The empty container is removed from the work location area when the tip
+        // is created, so the list is usually empty here. containerLeave() requires
+        // at least one element and must not be called with an empty list.
+        if (!leavingContainers.isEmpty()) {
+            equipmentService.containerLeave(leavingContainers, ContainerOperationTypeEnum.MOVE_OUT);
+        }
 
         workStationCache.getWorkLocationArea().removeContainer(event.getContainerCode());
+        workStationCache.closeTipsOfType(Tip.TipTypeEnum.EMPTY_CONTAINER_HANDLE_TIP);
         workStationCacheRepository.save(workStationCache);
     }
 
