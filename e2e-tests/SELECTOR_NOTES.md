@@ -13,6 +13,26 @@
 - Some inputs are generated dynamically — use `locator('input')` with `nth()`
 - Page transitions need `waitForLoadState('networkidle')`
 
+## Put wall / outbound station (`/wms/workStation/outbound`)
+
+- Slot cell: `[data-testid="<status>"]` where status is the lowercase slot status:
+  `waitingBinding`, `bound`, `dispatch`, `waitingSeal`, `idle`, `disabled`.
+  The cell text is `slotCode` + `tobeOperatedQty` + `transferContainerCode`.
+- The quantity only renders when the station config has
+  `pickingStationConfig.putWallSlotFields[tobeOperatedQty].display = true`
+  (seeded by `scripts/seed-env.js`; the built-in default hides every field).
+- Background color comes from `putWallTagConfigDTO[status].color` mapped through
+  `SlotColor` (`RED #f87171`, `BLUE #60a5fa`, `GREEN #34d399`, `GRAY #d1d5db`).
+  Read the color from the station view instead of hardcoding it.
+- The standby in the container area is `[data-testid="containerAreaEmpty"]`
+  with the text `等待容器到达` (zh-CN) / `Waiting for container` (en-US);
+  the arrived container's code is `[data-testid="arrivedContainerCode"]`
+  (a styled span in the shelf header, not an `h4`).
+- The invisible put-wall scan input is `input[class*="opacity-0"]`; scan the
+  slot code first (selects it), then the transfer container (binds it).
+- An idle outbound station ejects an arrived container that has no picking
+  tasks (the outbound refresh marks it PROCEED and sends it back).
+
 ## Receive station UI (`/wms/workStation/receive`)
 Custom AntD layout (not AMIS, not apiCode-driven). It calls WES inbound REST
 endpoints directly. Only mounts when the station cache `workStationMode` is

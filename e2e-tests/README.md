@@ -47,10 +47,33 @@ DB_HOST=127.0.0.1 DB_PORT=13306 REDIS_HOST=127.0.0.1 REDIS_PORT=16379 \
 npx playwright test
 ```
 
+If the environment runs the `openwes-mock` demo simulator (the Tencent demo
+server does), stop it first — it creates outbound orders every few seconds and
+occupies the put-wall slots, which makes the station scenarios non-deterministic.
+
 On a fresh environment the WH001 baseline (warehouse, pick area, workstation
 ST001, owner, SKU001, batch stock) is created by
 `node scripts/seed-server-baseline.js`, followed by `node scripts/seed-env.js`
-to add CTN001 stock and the PW01 put wall.
+to add CTN001 stock, the PW01 put wall, and the picking-station config
+(`tobeOperatedQty` displayed, put-wall tag colors pinned).
+
+## Station view contract (deployment gate)
+
+`scenarios/station-view-contract.spec.js` is a pure-API contract check: it does
+not depend on wave/allocation and needs no MySQL/Redis tunnel. It verifies that
+ONLINE produces the areas and tag configuration the station UI renders, and
+that CONTAINER_ARRIVED is handled coherently: an idle outbound station
+intentionally ejects a container that has no picking tasks, so the contract
+accepts either "present with a resolved layout" (a station with work) or
+"cleanly ejected" (an idle station). It runs in ~10 seconds:
+
+```bash
+API_URL=http://<server>:8090 BASE_URL=http://<server> npm run test:contract
+```
+
+The `openwes-deploy` skill runs it after a deployment when invoked with
+`deploy.sh --smoke`. It expects the WH001/CTN001 seed above; override the
+container with `CONTRACT_CONTAINER_CODE`.
 
 ## Configuration
 
@@ -62,6 +85,7 @@ to add CTN001 stock and the PW01 put wall.
 | `TEST_USERNAME` | `admin` | Login username |
 | `TEST_PASSWORD` | `123456` | Login password |
 | `TEST_WORKSTATION_ID` | `1` | Workstation ID for station tests |
+| `CONTRACT_CONTAINER_CODE` | `CTN001` | Container used by the station view contract |
 | `DB_HOST` / `DB_PORT` | `192.168.127.129` / `3306` | MySQL used by seed/reset scripts |
 | `REDIS_HOST` / `REDIS_PORT` | `192.168.127.129` / `6379` | Redis used by station-cache resets |
 | `REDIS_DB` | `3` | Redis database of the WES Nacos config |

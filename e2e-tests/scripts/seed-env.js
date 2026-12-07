@@ -9,15 +9,48 @@
  *   3. w_sku_batch_stock.version = 0 (null version broke @Version optimistic locking)
  *   4. w_container + w_container_stock + w_location for the pick source CTN001
  *   5. Put-wall PW01 bound to workstation 1 with N IDLE slots (via real API)
+ *   6. Workstation 1 picking config: putWallSlotFields.tobeOperatedQty displayed
+ *      and explicit put-wall tag colors (via real API, so the config cache is
+ *      evicted). Without this the station view carries the default config in
+ *      which every task field is hidden and the wall renders no quantity.
  *
  * Usage: node seed-env.js [putWallSlotCount] [putWallCode] [containerCode]
  */
 const { execFileSync } = require('child_process');
+const path = require('path');
 const JDBC_JAR =
   process.env.MYSQL_JDBC_JAR ||
   'C:/Users/niekang/.gradle/caches/modules-2/files-2.1/com.mysql/mysql-connector-j/8.3.0/1cc7fa5d61f4bbc113531a4ba6d85d41cf3d57e1/mysql-connector-j-8.3.0.jar';
 const BASE = process.env.API_URL || 'http://localhost:8090';
+const STATION_ID = process.env.TEST_WORKSTATION_ID || '1';
 const BATCH_ATTRIBUTE_ID = 7492941805684523009n; // fixed id used across scripts
+
+/**
+ * Picking-station config the station E2E asserts against. The defaults built by
+ * WorkStationConfigDTO.PickingStationConfigDTO initialize every task field with
+ * display=false, so the put wall has no value to show; display tobeOperatedQty
+ * explicitly. Tag colors are the initialize() defaults, pinned here so the UI
+ * contract test can rely on them.
+ */
+const PICKING_STATION_CONFIG = {
+  emptyToteRecycle: false,
+  leftPutWallDisplayOrder: 'LEFT_TO_RIGHT',
+  rightPutWallDisplayOrder: 'LEFT_TO_RIGHT',
+  putWallTagConfig: {
+    waitingBinding: { color: 'BLUE', mode: 'ON', updown: 'UNTAPABLE' },
+    dispatch: { color: 'GREEN', mode: 'ON', updown: 'TAPABLE' },
+    waitingSeal: { color: 'BLUE', mode: 'FLASH', updown: 'TAPABLE' },
+    disabled: { color: 'GRAY', mode: 'ON', updown: 'UNTAPABLE' },
+    selected: { color: 'GREEN', mode: 'ON', updown: 'TAPABLE' },
+    optional: { color: 'BLUE', mode: 'ON', updown: 'TAPABLE' },
+  },
+  putWallSlotFields: [
+    { fieldName: 'maxPriority', fieldDesc: '优先级', fieldValue: '', display: false, color: 'black', bold: false },
+    { fieldName: 'requiredQty', fieldDesc: '出库数量', fieldValue: '', display: false, color: 'black', bold: false },
+    { fieldName: 'tobeOperatedQty', fieldDesc: '拣货数量', fieldValue: '', display: true, color: 'black', bold: false },
+    { fieldName: 'operatedQty', fieldDesc: '已拣货数量', fieldValue: '', display: false, color: 'black', bold: false },
+  ],
+};
 
 function sql(stmt) {
   return execFileSync('java', ['-cp', `.;${JDBC_JAR}`, 'SqlRunner', stmt], {
@@ -67,8 +100,11 @@ function seedBatchAttribute() {
   } else {
     console.log('[batch_attr] already exists');
   }
-  // Link stock to the batch attribute and repair version for optimistic locking.
-  sql(`UPDATE w_sku_batch_stock SET sku_batch_attribute_id=${BATCH_ATTRIBUTE_ID} WHERE sku_id=1`);
+  // Link the batch-stock row referenced by the seeded CTN001 container stock
+  // (sku_batch_stock_id=1). Updating every row for the SKU collides with the
+  // unique index on (sku_batch_attribute_id, warehouse_area_id) as soon as the
+  // environment has extra batch rows from earlier runs.
+  sql(`UPDATE w_sku_batch_stock SET sku_batch_attribute_id=${BATCH_ATTRIBUTE_ID} WHERE sku_id=1 AND id=1`);
   sql(`UPDATE w_sku_batch_stock SET version=0 WHERE version IS NULL`);
   console.log('[stock] linked batch attribute + repaired version');
 }
@@ -195,6 +231,93 @@ async function seedPutWall(token, slotCount, putWallCode) {
   console.log(`[putwall] created ${putWallCode} with ${slotCount} slots`);
 }
 
+/**
+ * Drop the cached WorkStationConfig before reading it. `findByWorkStationId`
+ * is @Cacheable, so a null cached before the first seed would otherwise hide
+ * an existing row and make the subsequent save insert a duplicate.
+ */
+function clearStationConfigCache() {
+  try {
+    execFileSync('node', [path.join(__dirname, 'redis-del.js'), `_station:work:config:cache::${STATION_ID}`], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (e) {
+    console.log(`[station_config] cache clear skipped: ${e.message}`);
+  }
+}
+
+/**
+ * WES business errors come back as HTTP 200 with {status, msg, description};
+ * an unchecked save would report success while persisting nothing.
+ */
+function throwIfApiError(text, label) {
+  if (!text) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return;
+  }
+  if (parsed && parsed.status && parsed.msg) {
+    throw new Error(`${label} failed: ${parsed.status} ${parsed.description || parsed.msg}`);
+  }
+}
+
+/**
+ * Upsert the picking-station config through the real API so @CacheEvict on
+ * save runs. Preserves any other settings already stored on the row.
+ */
+async function seedStationConfig(token) {
+  clearStationConfigCache();
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+  const getResp = await fetch(`${BASE}/wms/basic/work/station/config/get/${STATION_ID}`, {
+    method: 'POST',
+    headers,
+  });
+  const getText = await getResp.text();
+  if (!getResp.ok) throw new Error(`Station config get failed: ${getResp.status} ${getText}`);
+  throwIfApiError(getText, 'Station config get');
+  const existing = JSON.parse(getText);
+
+  const dto = { ...existing, workStationId: Number(STATION_ID) };
+  dto.pickingStationConfig = {
+    ...(existing.pickingStationConfig || {}),
+    emptyToteRecycle: existing.pickingStationConfig?.emptyToteRecycle ?? false,
+    leftPutWallDisplayOrder:
+      existing.pickingStationConfig?.leftPutWallDisplayOrder || PICKING_STATION_CONFIG.leftPutWallDisplayOrder,
+    rightPutWallDisplayOrder:
+      existing.pickingStationConfig?.rightPutWallDisplayOrder || PICKING_STATION_CONFIG.rightPutWallDisplayOrder,
+    putWallTagConfig: PICKING_STATION_CONFIG.putWallTagConfig,
+    putWallSlotFields: PICKING_STATION_CONFIG.putWallSlotFields,
+  };
+
+  const saveResp = await fetch(`${BASE}/wms/basic/work/station/createOrUpdateStationConfig`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(dto),
+  });
+  const saveText = await saveResp.text();
+  if (!saveResp.ok) throw new Error(`Station config save failed: ${saveResp.status} ${saveText}`);
+  throwIfApiError(saveText, 'Station config save');
+
+  // The save is async through the gateway/DB cache; read it back and fail loudly
+  // if the displayed-field flag did not stick (that would silently empty the wall).
+  const verifyResp = await fetch(`${BASE}/wms/basic/work/station/config/get/${STATION_ID}`, {
+    method: 'POST',
+    headers,
+  });
+  const verify = await verifyResp.json();
+  const qtyField = (verify.pickingStationConfig?.putWallSlotFields || []).find(
+    (field) => field.fieldName === 'tobeOperatedQty'
+  );
+  if (!qtyField?.display) {
+    throw new Error('Station config save did not persist putWallSlotFields.tobeOperatedQty.display=true');
+  }
+  console.log(`[station_config] workstation ${STATION_ID}: tobeOperatedQty displayed, tag colors pinned`);
+}
+
 (async () => {
   const slotCount = Number(process.argv[2] || 4);
   const putWallCode = process.argv[3] || 'PW01';
@@ -206,6 +329,7 @@ async function seedPutWall(token, slotCount, putWallCode) {
   seedContainerStock(containerCode, qty);
   const token = await login();
   await seedPutWall(token, slotCount, putWallCode);
+  await seedStationConfig(token);
 
   console.log('\n[verify]');
   console.log(sql(`SELECT id, warehouse_area_type, warehouse_area_use, warehouse_area_work_type FROM w_warehouse_area WHERE id=1`));

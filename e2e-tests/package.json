@@ -6,6 +6,7 @@
     "test": "npx playwright test",
     "test:headed": "npx playwright test --headed",
     "test:debug": "npx playwright test --debug",
+    "test:contract": "npx playwright test scenarios/station-view-contract.spec.js",
     "report": "npx playwright show-report"
   },
   "keywords": [],

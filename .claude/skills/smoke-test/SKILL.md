@@ -24,7 +24,7 @@ Validate that the Open WES system's core business flows work end-to-end. Backed 
 Execute smoke tests.
 
 - `--ci`: Run in headless mode with JUnit reporter (for CI)
-- `--scenario <name>`: Run only a specific scenario (inbound-receiving, outbound-management, station-picking, stocktake-counting)
+- `--scenario <name>`: Run only a specific scenario (inbound-receiving, outbound-management, station-picking, station-view-contract, stocktake-counting)
 
 **Steps:**
 1. Check if Docker services are running: `docker compose ps`
@@ -48,9 +48,13 @@ Generate or update Playwright test scripts for given scenarios.
 **Scenarios available:**
 - `inbound-receiving` — Station receive flow: seed order → scan LPN → SKU → container → accept → "满箱" complete
 - `outbound-management` — Management outbound order lifecycle
-- `station-picking` — Station outbound picking flow
+- `station-picking` — Station outbound picking flow (asserts the visible results: standby copy, bound tote, dispatch quantity + configured color, cleared fields after seal)
+- `station-view-contract` — Fast API-only view contract (ONLINE + CONTAINER_ARRIVED, ~10s, no wave/allocation); used as the post-deployment gate
 - `stocktake-counting` — Stocktake: management UI create + execute → station receive → scan SKU → submit qty → order DONE
-- `all` — All four (default)
+- `all` — All five (default)
+
+The `openwes-deploy` skill runs `station-view-contract` after a deployment when
+`deploy.sh --smoke` is passed.
 
 ### `/smoke-test diagnose`
 
@@ -85,8 +89,10 @@ e2e-tests/
 │   ├── inbound-receiving.spec.js
 │   ├── outbound-management.spec.js
 │   ├── station-outbound-picking.spec.js
+│   ├── station-view-contract.spec.js
 │   └── stocktake-counting.spec.js
 └── scripts/
+    ├── seed-env.js            # WH001 picking pipeline + station config (tobeOperatedQty displayed)
     ├── seed-inbound.js        # Inbound order + target container + RECEIVE mode
     ├── seed-stocktake.js      # Stock container + CONTAINER spec + STOCKTAKE mode
     ├── restore-station-mode.js# Revert workstation 1 to PICKING after inbound/stocktake

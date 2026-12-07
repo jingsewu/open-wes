@@ -14,8 +14,14 @@ class StationApiClient extends ApiClient {
   /** GET the full station view (WorkStationCache). */
   async getView(stationId = STATION_ID) {
     const resp = await this.get(`/station/api?stationCode=${stationId}`);
-    if (!resp.ok) throw new Error(`station getView failed: ${resp.status}`);
-    return resp.json();
+    const text = await resp.text();
+    if (!resp.ok) throw new Error(`station getView failed: ${resp.status} ${text}`);
+    if (!text) {
+      // The controller returns null when the station has no cache (typically
+      // offline, or a cache cleared without a subsequent ONLINE).
+      throw new Error(`station getView returned an empty body — is workstation ${stationId} online?`);
+    }
+    return JSON.parse(text);
   }
 
   /** PUT an operator action. body is a plain string (text/plain). */
@@ -25,7 +31,20 @@ class StationApiClient extends ApiClient {
       headers: { ...headers, 'Content-Type': 'text/plain' },
       data: typeof body === 'string' ? body : JSON.stringify(body),
     });
-    if (!resp.ok) throw new Error(`station ${apiCode} failed: ${resp.status} ${await resp.text()}`);
+    const text = await resp.text();
+    if (!resp.ok) throw new Error(`station ${apiCode} failed: ${resp.status} ${text}`);
+    // Business errors come back as HTTP 200 with OpenWesErrorResponse.
+    if (text) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e) {
+        parsed = null; // non-JSON success body
+      }
+      if (parsed && (parsed.msg === 'Business Error' || parsed.msg === 'Database Error')) {
+        throw new Error(`station ${apiCode} failed: ${parsed.status} ${parsed.description || parsed.msg}`);
+      }
+    }
     return resp;
   }
 
@@ -35,7 +54,17 @@ class StationApiClient extends ApiClient {
    * @param {boolean} hasOrder  Whether the mode operates with an order.
    */
   async online(mode = 'PICKING', hasOrder = true, stationId = STATION_ID) {
-    return this.action('ONLINE', JSON.stringify({ workStationMode: mode, hasOrder }), stationId);
+    const body = JSON.stringify({ workStationMode: mode, hasOrder });
+    try {
+      return await this.action('ONLINE', body, stationId);
+    } catch (e) {
+      // A previous run or a manual operator action can leave the station
+      // PAUSED in WES; ONLINE only accepts OFFLINE. RESUME puts WES back to
+      // ONLINE (it does not touch the station cache), then ONLINE rebuilds it.
+      if (!String(e.message).includes('not offline')) throw e;
+      await this.action('RESUME', '', stationId);
+      return this.action('ONLINE', body, stationId);
+    }
   }
 
   /** Bind a transfer container to a WAITING_BINDING slot (2 INPUT scans). */
@@ -91,7 +120,7 @@ class StationApiClient extends ApiClient {
    *
    * Returns the first WAITING_BINDING slot code.
    */
-  async ensureWaitingBindingSlot(timeoutMs = 110_000) {
+  async ensureWaitingBindingSlot(timeoutMs = 180_000) {
     const existing = await this.findSlot('WAITING_BINDING');
     if (existing) return existing.putWallSlotCode;
 
