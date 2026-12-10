@@ -135,7 +135,7 @@ const webpackConfig = {
         },
         proxy: {
             "/gw": {
-                target: "http://117.50.245.4:8090",
+                target: "http://127.0.0.1:8090",
                 changeOrigin: true,
                 ws: true,
                 logLevel: "debug",
