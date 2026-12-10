@@ -96,6 +96,11 @@ public class OutboundWaveServiceImpl implements OutboundWaveService {
         warehouseAreaRecordMap.forEach((key, value) -> {
 
             List<PickingOrderDetail> pickingOrderDetails = value.stream()
+                    // A stock batch with no available quantity produces a pre-allocation
+                    // record with qty 0. It cannot generate an operation task, so keeping
+                    // it as a picking detail would leave the order stuck in PICKING and
+                    // its put-wall slot BOUND forever.
+                    .filter(preAllocatedRecord -> preAllocatedRecord.getQtyPreAllocated() > 0)
                     .map(preAllocatedRecord -> {
                                 PickingOrderDetail pickingOrderDetail = new PickingOrderDetail()
                                         .setSkuId(preAllocatedRecord.getSkuId())
@@ -110,6 +115,10 @@ public class OutboundWaveServiceImpl implements OutboundWaveService {
                                 return pickingOrderDetail;
                             }
                     ).toList();
+
+            if (pickingOrderDetails.isEmpty()) {
+                return;
+            }
 
             PickingOrder pickingOrder = PickingOrder.create(outboundWave.getPriority(), outboundWave.isShortOutbound(),
                     outboundWave.getWarehouseCode(), key, outboundWave.getWaveNo(), pickingOrderDetails, true);

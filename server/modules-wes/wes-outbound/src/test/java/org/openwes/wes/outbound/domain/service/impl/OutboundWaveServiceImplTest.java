@@ -1,12 +1,20 @@
 package org.openwes.wes.outbound.domain.service.impl;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openwes.common.utils.id.OrderNoGenerator;
+import org.openwes.common.utils.id.Snowflake;
+import org.openwes.common.utils.id.SnowflakeUtils;
+import org.openwes.common.utils.utils.RedisUtils;
 import org.openwes.plugin.extension.business.wes.outbound.action.IOutboundWaveSplitAction;
 import org.openwes.plugin.extension.business.wes.outbound.action.IOutboundWaveWaveAction;
 import org.openwes.plugin.sdk.utils.PluginSdkUtils;
 import org.openwes.wes.api.outbound.dto.OutboundPlanOrderDTO;
 import org.openwes.wes.outbound.domain.entity.OutboundPlanOrder;
+import org.openwes.wes.outbound.domain.entity.OutboundPreAllocatedRecord;
 import org.openwes.wes.outbound.domain.entity.OutboundWave;
+import org.openwes.wes.outbound.domain.entity.PickingOrder;
+import org.openwes.wes.outbound.domain.entity.PickingOrderDetail;
 import org.openwes.wes.outbound.domain.repository.OutboundPlanOrderRepository;
 import org.openwes.wes.outbound.domain.repository.OutboundPreAllocatedRecordRepository;
 import org.openwes.wes.outbound.domain.transfer.OutboundPlanOrderTransfer;
@@ -18,6 +26,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -35,6 +45,14 @@ class OutboundWaveServiceImplTest {
     private final OutboundWaveServiceImpl service = new OutboundWaveServiceImpl(pluginUtils,
             outboundPlanOrderRepository, outboundWaveTransfer, pickingOrderTransfer,
             outboundPlanOrderTransfer, outboundPreAllocatedRecordRepository);
+
+    @BeforeEach
+    void setUp() {
+        new SnowflakeUtils(new Snowflake(0, 0));
+        RedisUtils redisUtils = mock(RedisUtils.class);
+        when(redisUtils.getAndIncrement(anyString(), anyInt())).thenReturn(1L);
+        new OrderNoGenerator(redisUtils);
+    }
 
     private static IOutboundWaveWaveAction waveAction(int priority, List<List<OutboundPlanOrderDTO>> result) {
         return new IOutboundWaveWaveAction() {
@@ -122,5 +140,40 @@ class OutboundWaveServiceImplTest {
         service.spiltWave(new OutboundWave());
 
         verify(outboundPlanOrderRepository, never()).findAllByIds(any());
+    }
+
+    /**
+     * A pre-allocation record with qty 0 (a stock batch that had no available
+     * quantity) must not become a picking-order detail: no operation task is
+     * generated for a 0-qty detail, so the detail can never reach PICKED, the
+     * picking order never completes and its put-wall slot stays BOUND forever.
+     */
+    @Test
+    void spiltWave_skipsZeroQtyPreAllocatedRecords() {
+        when(pluginUtils.getExtractObject(IOutboundWaveSplitAction.class)).thenReturn(List.of());
+
+        OutboundPreAllocatedRecord allocated = preAllocated(1L, 11L, 5);
+        OutboundPreAllocatedRecord notAllocated = preAllocated(1L, 12L, 0);
+        OutboundPreAllocatedRecord onlyNotAllocated = preAllocated(2L, 13L, 0);
+        when(outboundPreAllocatedRecordRepository.findByOutboundPlanOrderIds(any()))
+                .thenReturn(List.of(allocated, notAllocated, onlyNotAllocated));
+
+        List<PickingOrder> pickingOrders = service.spiltWave(new OutboundWave());
+
+        // the warehouse area whose only record has qty 0 must not produce an order
+        assertEquals(1, pickingOrders.size());
+        List<PickingOrderDetail> details = pickingOrders.get(0).getDetails();
+        assertEquals(1, details.size());
+        assertEquals(5, details.get(0).getQtyRequired());
+    }
+
+    private static OutboundPreAllocatedRecord preAllocated(Long warehouseAreaId, Long skuBatchStockId, int qty) {
+        return new OutboundPreAllocatedRecord()
+                .setOutboundPlanOrderId(10L)
+                .setOutboundPlanOrderDetailId(100L + skuBatchStockId)
+                .setWarehouseAreaId(warehouseAreaId)
+                .setSkuId(1L)
+                .setSkuBatchStockId(skuBatchStockId)
+                .setQtyPreAllocated(qty);
     }
 }
