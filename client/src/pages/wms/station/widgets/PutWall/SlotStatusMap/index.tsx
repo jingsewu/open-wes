@@ -1,4 +1,5 @@
 import React from "react"
+
 import type { PutWallTagConfigDTO } from "@/pages/wms/station/event-loop/types"
 
 enum SlotColor {
@@ -13,35 +14,43 @@ const SlotStatusMap = (props: {
     putWallStatusTextMap: any
 }) => {
     const { putWallTagConfigDTO, putWallStatusTextMap } = props
+
+    // A state the station config does not colour (e.g. sealed/dispatched in
+    // the default seed) would render as a hollow dot; skip those entries.
+    const entries = Object.entries(putWallStatusTextMap).filter(([key]) => {
+        const colorName = putWallTagConfigDTO[key]?.color
+        return Boolean(
+            colorName && SlotColor[colorName as keyof typeof SlotColor]
+        )
+    })
+
     return (
-        <div className="d-flex">
-            {Object.entries(putWallStatusTextMap).map(([key, value], index) => (
-                <div
-                    key={index}
-                    className="d-flex items-center mr-6 text-secondary"
-                >
-                    <span
-                        className={`w-3 h-3 mr-3 border-1  border-solid	rounded-md ${
-                            putWallTagConfigDTO[key]?.mode === "FLASH"
-                                ? "seeding-flash"
-                                : ""
-                        }`}
-                        style={{
-                            backgroundColor:
-                                SlotColor[
-                                    putWallTagConfigDTO[key]
-                                        ?.color as keyof typeof SlotColor
-                                ],
-                            borderColor:
-                                SlotColor[
-                                    putWallTagConfigDTO[key]
-                                        ?.color as keyof typeof SlotColor
-                                ]
-                        }}
-                    />
-                    {value}
-                </div>
-            ))}
+        <div className="picking-legend">
+            {entries.map(([key, value]) => {
+                const color =
+                    SlotColor[
+                        putWallTagConfigDTO[key]
+                            ?.color as keyof typeof SlotColor
+                    ]
+
+                return (
+                    <div className="picking-legend__item" key={key}>
+                        <span
+                            className={`picking-legend__dot ${
+                                putWallTagConfigDTO[key]?.mode === "FLASH"
+                                    ? "seeding-flash"
+                                    : ""
+                            }`}
+                            style={{
+                                backgroundColor: color,
+                                borderColor: color || undefined
+                            }}
+                            aria-hidden="true"
+                        />
+                        {value}
+                    </div>
+                )
+            })}
         </div>
     )
 }

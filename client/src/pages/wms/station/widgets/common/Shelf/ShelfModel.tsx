@@ -64,7 +64,9 @@ const ShelfModel = (props: any) => {
                 display: "flex",
                 flex: 1,
                 flexDirection: "column-reverse",
-                gap: 8,
+                justifyContent:
+                    "var(--shelf-justify-content, flex-start)",
+                gap: "var(--shelf-gap, 8px)",
                 width: "100%",
                 minHeight: 0,
                 overflow: "hidden"
@@ -77,8 +79,10 @@ const ShelfModel = (props: any) => {
                         style={{
                             display: "flex",
                             flex: 1,
-                            gap: 8,
-                            minHeight: 0
+                            gap: "var(--shelf-gap, 8px)",
+                            minHeight: 0,
+                            maxHeight:
+                                "var(--shelf-row-max-height, none)"
                         }}
                         key={rowLevel ?? `row-${index}`}
                     >

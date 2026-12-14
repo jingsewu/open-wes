@@ -114,6 +114,16 @@
     box-sizing: border-box;
 }
 
+.workstation-shell:fullscreen {
+    width: 100vw;
+    height: 100vh;
+}
+
+.workstation-shell:-webkit-full-screen {
+    width: 100vw;
+    height: 100vh;
+}
+
 .workstation-body {
     flex: 1;
     min-height: 0;
@@ -172,6 +182,13 @@
     color: #334155;
 }
 
+.workstation-header__actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+    align-items: center;
+}
+
 .workstation-header__exit {
     flex: 0 0 auto;
     height: 34px;
@@ -197,6 +214,12 @@
         outline: 3px solid rgb(29 78 216 / 28%);
         outline-offset: 2px;
     }
+}
+
+.workstation-header__fullscreen {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
 }
 
 .workstation-toolbar {

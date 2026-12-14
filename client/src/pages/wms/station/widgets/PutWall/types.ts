@@ -19,6 +19,23 @@ export interface PutWallProps {
     maxSlotFieldsCount?: number
     /** 面切换事件 */
     onLocationChange?: (location: Location) => void
+    /** 当前扫描 SKU 的分播目标（按格口汇总数量）；undefined 时不显示目标栏 */
+    targets?: PutWallTarget[]
+    /** 目标格口编码，用于在墙上描边；不影响格口背景色 */
+    targetSlotCodes?: string[]
+}
+
+/**
+ * One destination of the current scan. A SKU may need to be sowed into
+ * several put-wall slots, so the wall renders the full list.
+ */
+export interface PutWallTarget {
+    key: string
+    slotCode?: string
+    transferContainerCode?: string
+    qty: number
+    wallLocation?: Location
+    matched: boolean
 }
 
 export enum PutWallColorEnum {

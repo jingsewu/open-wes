@@ -48,18 +48,14 @@ const ContainerHandler = observer(
                 )
             )
 
-        const isDefaultLayout = workLocationType === DevicePhysicalType.DEFAULT
-        const containerStyle: React.CSSProperties = {
-            height: "100%",
-            display: "flex",
-            flexDirection: isDefaultLayout ? "column" : "row",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "100%"
-        }
-
         return (
-            <div style={containerStyle}>
+            <div
+                style={{
+                    width: "100%",
+                    height: "100%",
+                    minHeight: 0
+                }}
+            >
                 {isRobotOrBufferType ? (
                     hasArrivedContainer ? (
                         <MaterialHandler />

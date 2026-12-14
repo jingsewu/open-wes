@@ -1,0 +1,979 @@
+/*
+ * Outbound picking workstation — "sort board".
+ *
+ * The bench is calm; the put wall is the one loud element. Amber marks the
+ * next physical action (source cell, destination slot, target chip). Status
+ * fills stay server-driven: the wall must render exactly the colour the
+ * station config sends.
+ *
+ * The client's webpack config does not enable CSS modules, so these are
+ * global class names scoped under .picking-station / .picking-wall__inner.
+ */
+
+@mixin picking-tokens {
+    --pk-base: #f1f5f9;
+    --pk-panel: #fff;
+    --pk-panel-sunken: #f4f7f9;
+    --pk-ink: #16222c;
+    --pk-muted: #5a6b78;
+    --pk-line: #d5dee4;
+    --pk-signal: #f2a30a;
+    --pk-signal-ink: #8a5300;
+    --pk-go: #0b8a5c;
+    --pk-stop: #c62828;
+    --pk-wall: #16222c;
+    --pk-wall-line: rgb(245 248 250 / 14%);
+    --pk-wall-muted: #9aa9b4;
+    --pk-display: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+    --pk-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, sans-serif;
+    --pk-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.picking-station {
+    @include picking-tokens;
+
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    color: var(--pk-ink);
+    background: var(--pk-base);
+    font-family: var(--pk-body);
+
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+}
+
+/* ── Operation rail ─────────────────────────────────────────────────── */
+
+.picking-rail {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 6px 18px;
+    background: var(--pk-panel);
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+}
+
+.picking-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.picking-step {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--pk-muted);
+    white-space: nowrap;
+}
+
+.picking-step__link {
+    width: 28px;
+    height: 1px;
+    margin: 0 10px;
+    background: var(--pk-line);
+}
+
+.picking-step__link--done {
+    background: var(--pk-go);
+}
+
+.picking-step__mark {
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--pk-line);
+    transition: background 0.15s ease;
+}
+
+.picking-step--done .picking-step__mark {
+    background: var(--pk-go);
+}
+
+.picking-step--active {
+    color: var(--pk-ink);
+}
+
+.picking-step--active .picking-step__mark {
+    background: var(--pk-signal);
+    box-shadow: 0 0 0 3px rgb(242 163 10 / 20%);
+}
+
+.picking-instruction {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.picking-instruction__text {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--pk-ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-instruction__meta {
+    flex: 0 0 auto;
+    font-family: var(--pk-display);
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--pk-signal-ink);
+}
+
+/* ── Bench ──────────────────────────────────────────────────────────── */
+
+.picking-bench {
+    display: grid;
+    flex: 1;
+    grid-template-columns: clamp(380px, 32%, 560px) minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+}
+
+.picking-source {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+
+    /* Rack tokens: Shelf.tsx reads these with the legacy values as fallbacks. */
+    --shelf-cell-bg: #f4f7f9;
+    --shelf-cell-border: #d5dee4;
+    --shelf-cell-color: #52616d;
+    --shelf-cell-radius: 4px;
+    --shelf-code-font: var(--pk-display);
+    --shelf-font-size: 13px;
+    --shelf-active-font-size: 15px;
+    --shelf-gap: 6px;
+    --shelf-cell-padding: 3px 2px;
+    --shelf-active-bg: #f2a30a;
+    --shelf-active-border: #a96b00;
+    --shelf-active-color: #16222c;
+    --shelf-active-label: rgb(22 32 44 / 68%);
+    --shelf-active-label-size: 9px;
+    --shelf-active-label-gap: 2px;
+    --shelf-active-shadow: 0 0 0 3px rgb(242 163 10 / 20%);
+    --shelf-recommend-bg: #fff6e5;
+    --shelf-recommend-border: #f2a30a;
+    --shelf-recommend-color: #8a5300;
+    --shelf-disabled-border: #c9d4db;
+    --shelf-disabled-color: #93a2ad;
+    --shelf-row-max-height: 96px;
+    --shelf-justify-content: center;
+}
+
+.picking-source__container {
+    flex: 1.2;
+    min-height: 0;
+}
+
+.picking-source__sku {
+    flex: 0.8;
+    min-height: 0;
+}
+
+.picking-panel {
+    position: relative;
+    overflow: hidden;
+    background: var(--pk-panel);
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.picking-panel--active {
+    border-color: var(--pk-signal);
+    box-shadow: 0 0 0 2px rgb(242 163 10 / 16%);
+}
+
+/* ── Source container ───────────────────────────────────────────────── */
+
+.picking-source .picking-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 14px;
+}
+
+.picking-container__head {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pk-line);
+}
+
+.picking-container__identity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.picking-container__label {
+    width: 100%;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-muted);
+}
+
+.picking-container__code {
+    overflow: hidden;
+    font-family: var(--pk-display);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--pk-ink);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-container__face {
+    padding: 2px 6px;
+    font-family: var(--pk-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-ink);
+    background: var(--pk-panel-sunken);
+    border: 1px solid var(--pk-line);
+    border-radius: 3px;
+}
+
+.picking-container__state {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-muted);
+    white-space: nowrap;
+}
+
+.picking-container__state i {
+    width: 7px;
+    height: 7px;
+    background: #94a3b8;
+    border-radius: 50%;
+}
+
+.picking-container__state--picking {
+    color: var(--pk-signal-ink);
+}
+
+.picking-container__state--picking i {
+    background: var(--pk-signal);
+    box-shadow: 0 0 0 3px rgb(242 163 10 / 18%);
+}
+
+.picking-container__rack {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    padding-top: 12px;
+    overflow: auto;
+}
+
+.picking-container__rack > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.picking-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 16px;
+    text-align: center;
+}
+
+.picking-empty__art {
+    max-width: 180px;
+    max-height: 140px;
+    object-fit: contain;
+    opacity: 0.5;
+}
+
+.picking-empty__text {
+    margin: 0;
+    font-size: 13px;
+    color: var(--pk-muted);
+}
+
+/* ── Pick panel (scan + SKU + quantity) ─────────────────────────────── */
+
+.picking-source .picking-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 12px 14px 14px;
+    overflow: auto;
+}
+
+.picking-field-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-muted);
+}
+
+.picking-pick__scan {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.picking-scan-input.ant-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    font-family: var(--pk-mono);
+    font-size: 15px;
+    color: var(--pk-ink);
+    background: var(--pk-panel-sunken);
+    border: 1px solid var(--pk-line);
+    border-radius: 4px;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.picking-scan-input.ant-input::placeholder {
+    color: #64748b;
+}
+
+.picking-scan-input.ant-input:focus,
+.picking-scan-input.ant-input-focused {
+    background: #fff;
+    border-color: var(--pk-signal);
+    box-shadow: 0 0 0 2px rgb(242 163 10 / 18%);
+}
+
+.picking-pick__await {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--pk-muted);
+}
+
+.picking-pick__body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 12px;
+    min-height: 0;
+}
+
+.picking-pick__identity {
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.picking-pick__image {
+    flex: 0 0 104px;
+    width: 104px;
+    height: 104px;
+    background-color: var(--pk-panel-sunken);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    border: 1px solid var(--pk-line);
+    border-radius: 4px;
+}
+
+.picking-pick__meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: 2px;
+}
+
+.picking-pick__barcode {
+    overflow: hidden;
+    font-family: var(--pk-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--pk-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-pick__name {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 3px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--pk-ink);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.picking-pick__attrs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 0;
+    margin: 8px 0 0;
+}
+
+.picking-pick__attr {
+    display: flex;
+    gap: 6px;
+    justify-content: space-between;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--pk-muted);
+}
+
+.picking-pick__attr dt {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-pick__attr dd {
+    margin: 0;
+    overflow: hidden;
+    font-weight: 600;
+    color: var(--pk-ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-pick__qty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-width: 0;
+    padding-left: 12px;
+    border-left: 1px solid var(--pk-line);
+}
+
+.picking-pick__qty-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-muted);
+    text-align: right;
+}
+
+.picking-pick__qty-value {
+    font-family: var(--pk-display);
+    font-size: clamp(56px, 8vh, 76px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.85;
+    color: var(--pk-ink);
+}
+
+.picking-pick__qty-unit {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-muted);
+}
+
+/* ── Put wall ───────────────────────────────────────────────────────── */
+
+.picking-wall {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+.picking-wall.picking-panel {
+    background: transparent;
+}
+
+.picking-wall > * {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.picking-wall__inner {
+    @include picking-tokens;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 14px 14px 12px;
+    color: #f5f8fa;
+    background: var(--pk-wall);
+    border-radius: 7px;
+}
+
+.picking-wall__head {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 30px;
+}
+
+.picking-wall__heading {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    color: var(--pk-wall-muted);
+}
+
+.picking-wall__label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--pk-wall-muted);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.picking-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+}
+
+.picking-legend__item {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pk-wall-muted);
+    white-space: nowrap;
+}
+
+.picking-legend__dot {
+    width: 8px;
+    height: 8px;
+    border: 1px solid rgb(245 248 250 / 35%);
+    border-radius: 2px;
+}
+
+/* Destination rail: one chip per put-wall slot the scanned SKU must fill. */
+.picking-wall__targets {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    min-height: 40px;
+    padding: 6px 10px;
+    background: rgb(245 248 250 / 5%);
+    border: 1px solid var(--pk-wall-line);
+    border-radius: 6px;
+}
+
+.picking-wall__targets-label {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-wall-muted);
+    white-space: nowrap;
+}
+
+.picking-wall__target-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.picking-target {
+    display: inline-flex;
+    gap: 7px;
+    align-items: baseline;
+    padding: 4px 9px;
+    color: #fdE68a;
+    background: rgb(242 163 10 / 14%);
+    border: 1px solid rgb(242 163 10 / 50%);
+    border-radius: 4px;
+}
+
+.picking-target__wall {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.72;
+}
+
+.picking-target__slot {
+    font-family: var(--pk-display);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.02em;
+}
+
+.picking-target__qty {
+    font-family: var(--pk-display);
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.picking-target__qty small {
+    margin-left: 2px;
+    font-family: var(--pk-body);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.picking-target--unbound {
+    color: #f5f8fa;
+    background: rgb(245 248 250 / 8%);
+    border-style: dashed;
+}
+
+.picking-target__flag {
+    font-size: 10px;
+    font-weight: 700;
+    color: #fca5a5;
+}
+
+.picking-wall__targets-idle {
+    font-size: 12px;
+    color: var(--pk-wall-muted);
+}
+
+.picking-wall__grid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+}
+
+.picking-wall__grid > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.picking-slot-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.picking-slot-grid__row {
+    display: flex;
+    flex: 1 1 0;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    max-height: 144px;
+}
+
+.picking-slot-grid__row--reverse {
+    flex-direction: row-reverse;
+}
+
+.picking-wall__empty {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--pk-wall-muted);
+}
+
+/* Slot background stays the server-configured colour (inline style). */
+.picking-slot {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: space-between;
+    min-width: 64px;
+    min-height: 56px;
+    padding: 8px 10px;
+    overflow: hidden;
+    color: #f5f8fa;
+    border: 1px solid rgb(22 32 44 / 16%);
+    border-radius: 4px;
+    cursor: pointer;
+    transition:
+        box-shadow 0.15s ease,
+        filter 0.15s ease;
+}
+
+.picking-slot--idle,
+.picking-slot--disabled {
+    color: var(--pk-wall-muted);
+    background: rgb(245 248 250 / 5%);
+    border-color: var(--pk-wall-line);
+}
+
+.picking-slot--disabled {
+    cursor: not-allowed;
+    border-style: dashed;
+}
+
+/* Configured state without a colour (e.g. BOUND in the default seed). */
+.picking-slot--unstyled {
+    color: var(--pk-ink);
+    background: #dbe4ea;
+    border-color: rgb(22 32 44 / 18%);
+}
+
+.picking-slot--clickable:hover {
+    filter: brightness(1.06);
+}
+
+.picking-slot:focus-visible {
+    outline: 3px solid var(--pk-signal);
+    outline-offset: 2px;
+}
+
+.picking-slot--target {
+    z-index: 1;
+    box-shadow:
+        0 0 0 3px var(--pk-signal),
+        0 0 28px rgb(242 163 10 / 35%);
+}
+
+.picking-slot__top {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    justify-content: space-between;
+    min-width: 0;
+}
+
+.picking-slot__code {
+    overflow: hidden;
+    font-family: var(--pk-display);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-slot__state {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.72;
+    white-space: nowrap;
+}
+
+.picking-slot__numeric {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-width: 0;
+}
+
+.picking-slot__qty {
+    font-family: var(--pk-display);
+    font-size: clamp(30px, 3.6vh, 44px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.9;
+}
+
+.picking-slot__tote {
+    overflow: hidden;
+    font-family: var(--pk-mono);
+    font-size: 11px;
+    opacity: 0.8;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Scan-to-dispatch field at the foot of the wall. The `opacity-0` class in
+   Scan/index.tsx is a legacy e2e selector hook; no such utility exists here. */
+.picking-wall__scan {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 40px;
+    /* Keep the scan field clear of the app's fixed AI-chat button. */
+    padding-right: 44px;
+}
+
+.workstation-shell:fullscreen .picking-wall__scan,
+.workstation-shell:-webkit-full-screen .picking-wall__scan {
+    padding-right: 0;
+}
+
+.picking-wall__scan-field {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 8px;
+    align-items: center;
+    height: 38px;
+    padding: 0 12px;
+    color: var(--pk-wall-muted);
+    cursor: text;
+    background: rgb(245 248 250 / 7%);
+    border: 1px solid var(--pk-wall-line);
+    border-radius: 4px;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.picking-wall__scan-field:focus-within {
+    border-color: var(--pk-signal);
+    box-shadow: 0 0 0 2px rgb(242 163 10 / 22%);
+}
+
+.picking-wall__scan-placeholder {
+    flex: 1;
+    overflow: hidden;
+    font-family: var(--pk-mono);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.picking-wall__scan-icon {
+    flex: 0 0 auto;
+    font-size: 16px;
+}
+
+/* The input itself stays transparent: it is the scanner capture surface and
+   also the legacy e2e hook (class contains `opacity-0`). */
+.picking-wall__inner .picking-wall__scan-input.ant-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    cursor: text;
+    background: transparent;
+    border: 0;
+    opacity: 0;
+}
+
+/* ── Small-screen fallback ──────────────────────────────────────────── */
+
+@media (max-width: 1500px) {
+    .picking-bench {
+        grid-template-columns: clamp(340px, 34%, 480px) minmax(0, 1fr);
+    }
+
+    .picking-pick__body {
+        grid-template-columns: minmax(0, 1fr) 88px;
+    }
+
+    .picking-pick__image {
+        flex-basis: 88px;
+        width: 88px;
+        height: 88px;
+    }
+
+    .picking-slot__code {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 1180px) {
+    .picking-station {
+        gap: 8px;
+    }
+
+    .picking-rail {
+        gap: 8px 16px;
+        padding: 8px 12px;
+    }
+
+    .picking-instruction {
+        margin-left: 0;
+    }
+
+    .picking-bench {
+        grid-template-rows: minmax(240px, 42%) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .picking-source {
+        flex-direction: row;
+    }
+
+    .picking-source__container,
+    .picking-source__sku {
+        flex: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .picking-station .seeding-flash,
+    .picking-station .seeding-dispatch-flash,
+    .picking-station .seeding-waiting-hang-flash,
+    .picking-wall__inner .seeding-flash,
+    .picking-wall__inner .seeding-dispatch-flash,
+    .picking-wall__inner .seeding-waiting-hang-flash {
+        animation: none;
+    }
+
+    .picking-step__mark,
+    .picking-panel,
+    .picking-slot,
+    .picking-scan-input.ant-input {
+        transition: none;
+    }
+}

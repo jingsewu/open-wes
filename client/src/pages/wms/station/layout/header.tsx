@@ -3,6 +3,7 @@ import {useHistory} from "react-router"
 import {useTranslation} from "react-i18next"
 import classNames from "classnames/bind"
 import {Modal} from "antd"
+import {FullscreenExitOutlined, FullscreenOutlined} from "@ant-design/icons"
 import {useWorkStation, observer} from "../state"
 import style from "./styles.module.scss"
 import {WorkStationStatus} from "@/pages/wms/station/event-loop/types"
@@ -14,14 +15,23 @@ const cx = classNames.bind(style)
 
 type HeaderProps = Pick<
     WorkStationConfig<string>,
-    "title" | "stepsDescribe" | "extraTitleInfo"
->
+    "title" | "stepsDescribe" | "extraTitleInfo" | "fullscreen"
+> & {
+    isFullscreen?: boolean
+    onToggleFullscreen?: () => void
+}
 
 const WorkStationLayoutHeader = (props: HeaderProps) => {
     const history = useHistory()
     const {t} = useTranslation()
     // @ts-ignore
-    const {title, extraTitleInfo} = props
+    const {
+        title,
+        extraTitleInfo,
+        fullscreen,
+        isFullscreen,
+        onToggleFullscreen
+    } = props
     const {store, onActionDispatch} = useWorkStation()
     const {workStationEvent} = store
 
@@ -82,13 +92,37 @@ const WorkStationLayoutHeader = (props: HeaderProps) => {
                     </span>
                 )}
             </div>
-            <button
-                type="button"
-                className="workstation-header__exit"
-                onClick={handleExit}
-            >
-                {t("station.exitStation")}
-            </button>
+            <div className="workstation-header__actions">
+                {fullscreen && (
+                    <button
+                        type="button"
+                        className="workstation-header__exit workstation-header__fullscreen"
+                        onClick={onToggleFullscreen}
+                        aria-pressed={isFullscreen}
+                        data-testid="station-fullscreen-toggle"
+                    >
+                        {isFullscreen ? (
+                            <FullscreenExitOutlined />
+                        ) : (
+                            <FullscreenOutlined />
+                        )}
+                        <span>
+                            {t(
+                                isFullscreen
+                                    ? "station.exitFullscreen"
+                                    : "station.fullscreen"
+                            )}
+                        </span>
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="workstation-header__exit"
+                    onClick={handleExit}
+                >
+                    {t("station.exitStation")}
+                </button>
+            </div>
         </div>
     )
 }

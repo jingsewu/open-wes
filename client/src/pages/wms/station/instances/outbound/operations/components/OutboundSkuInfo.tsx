@@ -1,40 +1,62 @@
 import type { InputRef } from "antd"
 import { Input } from "antd"
 import { debounce } from "lodash"
-import React, { useRef, useState, useMemo, useEffect } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { ProcessStatusEnum } from "@/pages/wms/station/event-loop/types"
 
+import { ProcessStatusEnum } from "@/pages/wms/station/event-loop/types"
 import { DEBOUNCE_TIME } from "@/pages/wms/station/constants/constant"
-import SkuInfo from "@/pages/wms/station/widgets/common/SkuInfo"
-import { useBarcodeScanner, useWorkStation } from "@/pages/wms/station/state"
+import {
+    observer,
+    useBarcodeScanner,
+    useWorkStation
+} from "@/pages/wms/station/state"
 
 interface OutboundSkuInfoProps {
     isActive?: boolean
 }
 
-const OutboundSkuInfo = (props: OutboundSkuInfoProps) => {
+const isProcessing = (status?: ProcessStatusEnum | string): boolean =>
+    status === undefined ||
+    status === ProcessStatusEnum.PROCESSING ||
+    status === "PROCESSING" ||
+    String(status) === String(ProcessStatusEnum.PROCESSING)
+
+const OutboundSkuInfo = observer((props: OutboundSkuInfoProps) => {
     const { isActive } = props
     const { t } = useTranslation()
     const { workStationEvent, onActionDispatch } = useWorkStation()
 
-    const value = workStationEvent?.skuArea
-    const { operationViews = [] } = value || {}
+    const operationViews = useMemo(
+        () => Array.from(workStationEvent?.skuArea?.operationViews || []),
+        [workStationEvent]
+    )
 
-    // 计算当前扫描的SKU信息
+    // The scanned SKU is the view whose tasks are being processed; fall back to
+    // the first pending view so the panel is not blank before a scan.
     const scannedSkuInfo =
-        operationViews?.find(
-            (item) =>
-                item.operationTaskDTOs?.[0]?.taskStatus ===
-                ProcessStatusEnum.PROCESSING
-        ) || operationViews?.[0]
+        operationViews.find((item) =>
+            Array.from(item.operationTaskDTOs || []).some((task) =>
+                isProcessing(task.taskStatus)
+            )
+        ) || operationViews[0]
 
-    // 计算待操作数量
-    const toBeOperatedQty =
-        scannedSkuInfo?.operationTaskDTOs?.reduce(
-            (pre, cur) => pre + cur.toBeOperatedQty,
-            0
-        ) || 0
+    const tasks = useMemo(
+        () => Array.from(scannedSkuInfo?.operationTaskDTOs || []),
+        [scannedSkuInfo]
+    )
+
+    const toBeOperatedQty = tasks.reduce(
+        (sum, task) => sum + (Number(task.toBeOperatedQty) || 0),
+        0
+    )
+
+    const barcode =
+        scannedSkuInfo?.skuMainDataDTO?.skuBarcode?.barcodes?.[0] ||
+        scannedSkuInfo?.skuMainDataDTO?.skuCode
+    const imageUrl = scannedSkuInfo?.skuMainDataDTO?.skuAttribute?.imageUrl
+    const attributes = scannedSkuInfo?.skuBatchAttributeDTO?.skuAttributes
+    const attributeEntries = attributes ? Object.entries(attributes) : []
 
     const inputRef = useRef<InputRef>(null)
     const [state, setState] = useState("")
@@ -65,71 +87,96 @@ const OutboundSkuInfo = (props: OutboundSkuInfoProps) => {
     }, [isActive])
 
     return (
-        <div className="w-full h-full d-flex flex-col ">
-            <div className="d-flex pb-2" style={{ color: "#292B3E" }}>
-                <span className="text-xl white-space-nowrap">
-                    {t("skuArea.scanBarcode")}：
-                </span>
+        <div className="picking-pick">
+            <div className="picking-pick__scan">
+                <label
+                    className="picking-field-label"
+                    htmlFor="picking-scan-input"
+                >
+                    {t("skuArea.scanBarcode")}
+                </label>
                 <Input
-                    bordered={false}
-                    className="w-5 text-xl"
+                    id="picking-scan-input"
+                    className="picking-scan-input"
                     data-testid="scanSkuCode"
                     value={state}
-                    onChange={(e: any) => {
+                    autoComplete="off"
+                    placeholder={t(
+                        "outbound.station.picking.scanItemPlaceholder"
+                    )}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                         setState(e.target.value.trim())
-                        inputRef.current!.focus()
+                        inputRef.current?.focus()
                     }}
                     ref={inputRef}
                     onPressEnter={() => handleChange()}
                 />
             </div>
-            <div className="d-flex w-full ">
-                <div
-                    className="d-flex flex-3 flex-col px-6 py-3 overflow-hidden"
-                    style={{ backgroundColor: "#F8F8F8", flex: 7 }}
-                >
-                    <div
-                        className="font-medium	text-lg pb-2 font-medium"
-                        style={{ color: "#292B3E" }}
-                    >
-                        {t("skuArea.productDetails")}
-                    </div>
-                    <SkuInfo
-                        // {...scannedSkuInfo}
-                        skuAttributes={
-                            scannedSkuInfo?.skuBatchAttributeDTO?.skuAttributes
-                        }
-                        skuName={scannedSkuInfo?.skuMainDataDTO.skuName}
-                        barCode={
-                            scannedSkuInfo?.skuMainDataDTO.skuBarcode
-                                ?.barcodes[0] ||
-                            scannedSkuInfo?.skuMainDataDTO.skuCode
-                        }
-                        url={
-                            scannedSkuInfo?.skuMainDataDTO.skuAttribute
-                                ?.imageUrl
-                        }
-                        imgWidth={160}
-                        detailHeight={130}
-                    />
+
+            {!scannedSkuInfo && (
+                <div className="picking-pick__await">
+                    {t("outbound.station.picking.awaitSku")}
                 </div>
-                <div
-                    className="d-flex flex-1 flex-col items-center	justify-center text-current px-4 py-8 ml-4"
-                    style={{ background: "#F8F8F8", flex: 3 }}
-                >
-                    <div className="text-lg pb-3">
-                        {t("skuArea.numberOfPicking")}
+            )}
+
+            {scannedSkuInfo && (
+                <div className="picking-pick__body">
+                    <div className="picking-pick__identity">
+                        {imageUrl && (
+                            <div
+                                className="picking-pick__image"
+                                style={{
+                                    backgroundImage: `url(${imageUrl})`
+                                }}
+                                aria-hidden="true"
+                            />
+                        )}
+                        <div className="picking-pick__meta">
+                            <div
+                                className="picking-pick__barcode"
+                                data-testid="skuCode"
+                            >
+                                {barcode}
+                            </div>
+                            <div className="picking-pick__name">
+                                {scannedSkuInfo.skuMainDataDTO?.skuName}
+                            </div>
+                            {attributeEntries.length > 0 && (
+                                <dl className="picking-pick__attrs">
+                                    {attributeEntries.map(([key, value]) => (
+                                        <div
+                                            className="picking-pick__attr"
+                                            key={key}
+                                        >
+                                            <dt title={key}>{key}</dt>
+                                            <dd title={String(value)}>
+                                                {value}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            )}
+                        </div>
                     </div>
-                    <div
-                        className="text-4xl bg-white w-full text-6xl d-flex justify-center items-center"
-                        style={{ color: "#292B3E", flex: 1 }}
-                    >
-                        {toBeOperatedQty || 0}
+
+                    <div className="picking-pick__qty">
+                        <span className="picking-pick__qty-label">
+                            {t("skuArea.numberOfPicking")}
+                        </span>
+                        <span
+                            className="picking-pick__qty-value"
+                            aria-live="polite"
+                        >
+                            {toBeOperatedQty || 0}
+                        </span>
+                        <span className="picking-pick__qty-unit">
+                            {t("outbound.station.picking.pieces")}
+                        </span>
                     </div>
                 </div>
-            </div>
+            )}
         </div>
     )
-}
+})
 
 export default OutboundSkuInfo

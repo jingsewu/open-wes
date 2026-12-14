@@ -99,7 +99,7 @@ const EmptyContainer: React.FC<EmptyContainerProps> = (props) => {
                     <div className="empty-container__meta">
                         <span>{t("outbound.station.containerArea.workLocation")}</span>
                         <b>{workLocationCode}</b>
-                        {typeLabel && <span>· {typeLabel}</span>}
+                        {typeLabel && <span>{typeLabel}</span>}
                     </div>
                 )}
             </div>

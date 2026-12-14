@@ -63,7 +63,8 @@ const WorkStation = (props: WorkStationProps) => {
         layout: InstanceLayout,
         stepsDescribe,
         title,
-        extraTitleInfo
+        extraTitleInfo,
+        fullscreen
     } = workStationConfig
 
     const debugType = workStationConfig.debugType ?? false
@@ -186,6 +187,7 @@ const WorkStation = (props: WorkStationProps) => {
             actions={actions}
             title={title}
             stepsDescribe={stepsDescribe}
+            fullscreen={fullscreen}
         >
             <InstanceLayout />
         </Layout>

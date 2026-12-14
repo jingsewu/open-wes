@@ -30,8 +30,38 @@
   (a styled span in the shelf header, not an `h4`).
 - The invisible put-wall scan input is `input[class*="opacity-0"]`; scan the
   slot code first (selects it), then the transfer container (binds it).
+  Wait for `view.putWallArea.inputPutWallSlot === slotCode` before scanning the
+  container — the second scan needs the first INPUT to be persisted.
 - An idle outbound station ejects an arrived container that has no picking
   tasks (the outbound refresh marks it PROCEED and sends it back).
+- Workflow rail (derived from wall/task state, not from `chooseArea`):
+  `.picking-step--active` is the current step (`绑定容器` / `商品确认` / `播种`);
+  `.picking-instruction__text` is the instruction line. It shows the bind /
+  scan / dispatch / seal instruction for the current stage.
+- Multi-target sowing (one SKU scan marking tasks for several slots):
+  - target list, one row per slot: `[data-testid="pickingTarget"]` containing
+    slot code + quantity (`<n> 件`); the rail is shown during the dispatch
+    stage (empty state text `本轮暂无分播目标`) and hidden in other stages;
+  - targeted slot cells have class `.picking-slot--target` (on top of
+    `[data-testid="dispatch"]`); the instruction is
+    `将 <qty> 件分播到 <slotCount> 个格口`;
+  - picking one slot leaves the others DISPATCH and collapses the target list
+    to the remaining slot(s).
+- Pause / resume toolbar buttons: `[data-testid="stopTask"]` (PAUSE) and
+  `[data-testid="startTask"]` (RESUME). They are mutually exclusive by
+  `workStationStatus` (PAUSED shows startTask, ONLINE shows stopTask) — the
+  toolbar is an `observer` so the WebSocket-pushed status swaps them live.
+- Station state keys used by `scripts/redis-del.js` to simulate cache loss:
+  `WorkStation:1` (station Redis hash) and
+  `_wms:basic:work:station:cache::1` (WES work-station cache). With the cache
+  gone while PAUSED, a raw `ONLINE` (without the RESUME fallback in
+  `station-api.js`) must rebuild the cache and return ONLINE.
+- Idle cleanup after sealing the last slot: `chooseArea` is `null`, no
+  `DISPATCH` / `WAITING_SEAL` slots remain, `skuArea.operationViews` is empty,
+  and no step is active.
+- `station-view-contract.spec.js` asserts the stale-DISPATCH invariant: every
+  enabled slot with `putWallSlotStatus === 'DISPATCH'` must have a PROCESSING
+  task in `skuArea` whose `targetLocationCode` is that slot.
 
 ## Receive station UI (`/wms/workStation/receive`)
 Custom AntD layout (not AMIS, not apiCode-driven). It calls WES inbound REST
@@ -54,6 +84,10 @@ ONLINE(RECEIVE), then restore to PICKING after (`scripts/restore-station-mode.js
 - i18n: receive keys are flat (`receive.station.*`); match both zh (`确定`/`满箱`) and en (`Confirm`/`Container Full`) with regex `:has-text(/确定|Confirm/)`.
 - AntD `type="primary"` is a style class, NOT the HTML `type` attribute — target `.ant-btn-primary`, not `button[type="primary"]`.
 - After scanning the container code, wait for the shelf to render (`[data-testid=...]`) before clicking a slot; the qty must be filled before 确定 (qtyAccepted is `@NotNull @Min(1)`).
+- The receive UI's accept payload intentionally omits `targetContainerFace`
+  (only `targetContainerSlotCode` is sent). After accept, the stock row must
+  carry the derived face: search `WContainerStock` by `containerCode` and
+  assert `containerFace === 'FACE1'` (the RCV container's slot face).
 
 ## Stocktake management page (`/wms/data-center/stock/stocktake`)
 

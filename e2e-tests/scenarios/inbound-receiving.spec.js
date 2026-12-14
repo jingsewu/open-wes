@@ -137,6 +137,20 @@ test.describe('Inbound — Receive Station Flow', () => {
     const plan = await pollInboundPlanOrder(api, customerOrderNo);
     expect(plan.inboundPlanOrderStatus, 'inbound plan order should be ACCEPTED').toBe('ACCEPTED');
 
+    // The receive UI sends only the target slot code (no targetContainerFace).
+    // The server must derive FACE1 from the container slot before persisting
+    // stock; otherwise the stock has an empty face and outbound picking tasks
+    // can never claim the container when it arrives.
+    const stockRows = await pollContainerStock(api, containerCode);
+    expect(stockRows.length, `container stock for ${containerCode}`).toBeGreaterThan(0);
+    for (const row of stockRows) {
+      expect(
+        row.containerFace,
+        `container stock ${row.containerCode}/${row.containerSlotCode} must keep FACE1`
+      ).toBe('FACE1');
+    }
+    console.log(`[verify] container stock face = ${stockRows[0].containerFace}`);
+
     const putAway = await pollPutAwayTask(api, containerCode);
     console.log('[verify] put-away task:', putAway.taskNo, putAway.taskStatus);
   });
@@ -220,4 +234,24 @@ async function pollPutAwayTask(api, containerCode, timeoutMs = 45_000) {
     await new Promise((r) => setTimeout(r, 2000));
   }
   throw new Error(`no WPutAwayTask for ${containerCode} within ${timeoutMs}ms`);
+}
+
+/** Poll WContainerStock by containerCode until at least one stock row exists. */
+async function pollContainerStock(api, containerCode, timeoutMs = 45_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const resp = await api.search('WContainerStock', { containerCode }, [
+      { name: 'containerCode' },
+      { name: 'containerFace' },
+      { name: 'containerSlotCode' },
+      { name: 'totalQty' },
+    ]);
+    if (resp.ok()) {
+      const data = await resp.json();
+      const rows = (data.items || []).filter((r) => r.containerCode === containerCode);
+      if (rows.length > 0) return rows;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error(`no WContainerStock rows for ${containerCode} within ${timeoutMs}ms`);
 }

@@ -73,7 +73,8 @@
     &__art {
         width: 132px;
         height: 99px;
-        color: #94a3b8;
+        color: var(--pk-muted, #94a3b8);
+        opacity: 0.55;
     }
 
     &__copy {
@@ -86,7 +87,7 @@
     &__title {
         font-size: 18px;
         font-weight: 700;
-        color: #0f172a;
+        color: var(--pk-ink, #0f172a);
         letter-spacing: 0.02em;
     }
 
@@ -94,7 +95,7 @@
         max-width: 300px;
         font-size: 13px;
         line-height: 1.6;
-        color: #64748b;
+        color: var(--pk-muted, #64748b);
     }
 
     &__meta {
@@ -103,16 +104,18 @@
         align-items: baseline;
         margin-top: 4px;
         font-size: 12px;
-        color: #94a3b8;
+        color: var(--pk-muted, #94a3b8);
 
         b {
-            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-            font-weight: 600;
-            color: #475569;
+            font-family: var(--pk-mono, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--pk-ink, #475569);
         }
     }
 
     &__target {
+        stroke: var(--pk-signal, #f59e0b);
         animation: empty-container-pulse 2.4s ease-in-out infinite;
     }
 }

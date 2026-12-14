@@ -48,6 +48,8 @@ export interface WorkStationConfig<
     operationMap?: Record<OperationEnum, FunctionComponent<any>>
     /** 工作站布局 */
     layout: FunctionComponent<any>
+    /** 是否在顶栏显示全屏切换按钮 */
+    fullscreen?: boolean
     /* 工作站编码 */
     stationCode?: string
 }

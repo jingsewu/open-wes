@@ -106,6 +106,60 @@ class StationApiClient extends ApiClient {
     return slots.find((s) => s.putWallSlotStatus === status) || null;
   }
 
+  /**
+   * Poll the station view until the given slot reaches the expected status.
+   * Returns the final view so callers can keep asserting on other areas.
+   */
+  async waitForSlotStatus(slotCode, status, timeoutMs = 30_000, stationId = STATION_ID) {
+    const deadline = Date.now() + timeoutMs;
+    let lastStatus;
+    while (Date.now() < deadline) {
+      const view = await this.getView(stationId);
+      const slot = (view?.putWallArea?.putWallViews || [])
+        .flatMap((wall) => wall.putWallSlots || [])
+        .find((s) => s.putWallSlotCode === slotCode);
+      lastStatus = slot?.putWallSlotStatus;
+      if (lastStatus === status) return view;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error(
+      `put-wall slot ${slotCode} did not reach ${status} within ${timeoutMs}ms (last: ${lastStatus})`
+    );
+  }
+
+  /**
+   * Create a single-detail outbound plan order through the real gateway API.
+   * Surfaces WES business errors that come back as HTTP 200 JSON.
+   */
+  async createOutboundOrder(customerOrderNo, skuCode = 'SKU001', qty = 1) {
+    const resp = await this.post('/wms/outbound/order/create', [
+      {
+        warehouseCode: 'WH001',
+        customerOrderNo,
+        customerOrderType: 'SALES',
+        details: [{ ownerCode: 'OWNER001', skuCode, qtyRequired: qty }],
+      },
+    ]);
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`create outbound order ${customerOrderNo} failed: ${resp.status} ${text}`);
+    }
+    if (text) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e) {
+        parsed = null; // non-JSON success body
+      }
+      if (parsed && (parsed.msg === 'Business Error' || parsed.msg === 'Database Error')) {
+        throw new Error(
+          `create outbound order ${customerOrderNo} failed: ${parsed.status} ${parsed.description || parsed.msg}`
+        );
+      }
+    }
+    return resp;
+  }
+
   /** Return the pickingOrderId currently bound to a slot. */
   async slotPickingOrderId(slotCode, stationId = STATION_ID) {
     const view = await this.getView(stationId);

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react"
 
 import SlotItem from "./SlotItem"
-import {
+import type {
     PutWallSlotsItem,
     PutWallTagConfigDTO
 } from "@/pages/wms/station/event-loop/types"
@@ -12,6 +12,8 @@ interface Props {
     rowReverse?: boolean
     putWallTagConfigDTO: PutWallTagConfigDTO
     onSlotClick?: (data: PutWallSlotsItem) => void
+    targetSlotCodes?: string[]
+    restrictToActionable?: boolean
 }
 
 const MAX_SLOT_LEVEL = 7
@@ -22,14 +24,18 @@ const SlotLayout: React.FC<Props> = (props) => {
         width = 1,
         rowReverse,
         putWallTagConfigDTO,
-        onSlotClick
+        onSlotClick,
+        targetSlotCodes,
+        restrictToActionable
     } = props
 
     // 把数据转化成二维数组并进行排序，再flex布局生成播种墙视图
     const matrixList = useMemo(() => {
-        return (Array.from({ length: MAX_SLOT_LEVEL }) as PutWallSlotsItem[][])
+        return (
+            Array.from({ length: MAX_SLOT_LEVEL }) as PutWallSlotsItem[][]
+        )
             .reduce((prev, curr, index) => {
-                const row = putWallSlotView.filter(
+                const row = Array.from(putWallSlotView).filter(
                     (item) => item.locLevel === index + 1
                 )
                 if (row.length) {
@@ -41,26 +47,27 @@ const SlotLayout: React.FC<Props> = (props) => {
     }, [putWallSlotView])
 
     return (
-        <div
-            className="d-flex flex-col w-full h-full gap-2 p-2"
-            // className={cx('layout-grid')}
-            style={{ backgroundColor: "#f8f8f8", flex: width }}
-        >
-            {matrixList.map((row, index) => {
+        <div className="picking-slot-grid" style={{ flex: width }}>
+            {matrixList.map((row) => {
                 return (
                     <div
-                        // className={`d-flex flex-wrap items-center h-full gap-2 `}
-                        className={`d-flex flex-wrap 	items-center h-full gap-2
-                        ${rowReverse ? "flex-row-reverse" : ""}
-                        `}
-                        key={index}
+                        className={`picking-slot-grid__row ${
+                            rowReverse
+                                ? "picking-slot-grid__row--reverse"
+                                : ""
+                        }`}
+                        key={row[0].locLevel}
                     >
-                        {row.map((item, i) => (
+                        {row.map((item) => (
                             <SlotItem
-                                key={i}
+                                key={item.putWallSlotCode}
                                 data={item}
                                 putWallTagConfigDTO={putWallTagConfigDTO}
                                 onSlotClick={onSlotClick}
+                                isTarget={targetSlotCodes?.includes(
+                                    item.putWallSlotCode
+                                )}
+                                restrictToActionable={restrictToActionable}
                             />
                         ))}
                     </div>

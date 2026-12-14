@@ -1,13 +1,11 @@
 import React from "react"
-import { Typography } from "antd"
+import { useTranslation } from "react-i18next"
 
 import EmptyImg from "@/icon/default_empty_image.png"
 
 import ScanContainer from "./ScanContainer"
 import { WorkLocationViews } from "@/pages/wms/station/event-loop/types"
 import { useWorkStation } from "@/pages/wms/station/state"
-
-const { Title } = Typography
 
 // 定义 EmptyImage 组件的 props 类型
 interface EmptyImageProps {
@@ -21,6 +19,7 @@ const EmptyImage: React.FC<EmptyImageProps> = ({
     onChange,
     handleShowInput
 }) => {
+    const { t } = useTranslation()
     const { workStationEvent } = useWorkStation()
 
     const workLocationArea = workStationEvent?.workLocationArea
@@ -30,15 +29,26 @@ const EmptyImage: React.FC<EmptyImageProps> = ({
     const isIncludeConveyorStation = React.useMemo(() => {
         if (workLocationViews.length <= 1) return false
 
-        const enabledView = workLocationViews.find(
+        const enabledView = Array.from(workLocationViews).find(
             (item: WorkLocationViews) => item.enable
         )
-        return enabledView?.workLocationType?.includes("CONVEYOR") ?? false
+        const locationType = enabledView?.workLocationType as
+            | string
+            | undefined
+        return locationType?.includes("CONVEYOR") ?? false
     }, [workLocationViews])
+
     return (
-        <>
-            <img src={EmptyImg} alt="空状态图片" style={{ height: 200 }} />
-            <Title level={4}></Title>
+        <div className="picking-empty">
+            <img
+                className="picking-empty__art"
+                src={EmptyImg}
+                alt=""
+                aria-hidden="true"
+            />
+            <p className="picking-empty__text">
+                {t("outbound.station.containerArea.waitContainer")}
+            </p>
             {isIncludeConveyorStation && (
                 <ScanContainer
                     handleShowInput={handleShowInput}
@@ -46,7 +56,7 @@ const EmptyImage: React.FC<EmptyImageProps> = ({
                     isDefaultPage={true}
                 />
             )}
-        </>
+        </div>
     )
 }
 

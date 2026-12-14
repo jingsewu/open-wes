@@ -38,6 +38,26 @@ function findPutWallSlot(view, slotCode) {
     .find((slot) => slot.putWallSlotCode === slotCode);
 }
 
+function enabledPutWallSlots(view) {
+  return (view?.putWallArea?.putWallViews || [])
+    .flatMap((wall) => wall.putWallSlots || [])
+    .filter((slot) => slot.enable !== false);
+}
+
+/**
+ * The step rail and instruction are rendered from the workflow state, not from
+ * the server's focus selection. These selectors work against the real UI:
+ * `.picking-step--active` marks the current step and
+ * `.picking-instruction__text` is the operator instruction line.
+ */
+function activeStep(page) {
+  return page.locator('.picking-step--active');
+}
+
+function instruction(page) {
+  return page.locator('.picking-instruction__text');
+}
+
 function findArrivedContainer(view, containerCode) {
   return (view?.workLocationArea?.workLocationViews || [])
     .flatMap((v) => v.workLocationSlots || [])
@@ -125,6 +145,13 @@ test.describe('Station — Outbound Picking Flow', () => {
     await expect(emptyContainerArea).toBeVisible({ timeout: 15_000 });
     await expect(emptyContainerArea).toContainText('等待容器到达');
 
+    // The slot is WAITING_BINDING, so the workflow is in the bind stage — the
+    // instruction must ask to bind a container rather than wait for one or sow.
+    await expect(page.locator('[data-testid="waitingBinding"]').filter({ hasText: slotCode })).toBeVisible({ timeout: 15_000 });
+    await expect(activeStep(page)).toHaveText('绑定容器');
+    await expect(instruction(page)).toContainText(slotCode);
+    await expect(instruction(page)).toContainText('绑定');
+
     // ----- Step 3: Bind a transfer container to the slot -----
     // The put-wall has an invisible scan input; scanning the slot code selects
     // the slot, then scanning the container code binds it.
@@ -148,6 +175,27 @@ test.describe('Station — Outbound Picking Flow', () => {
     // ...and that the operator can see the tote code on the slot itself.
     const boundSlotCell = page.locator('[data-testid="bound"]').filter({ hasText: slotCode });
     await expect(boundSlotCell).toContainText(transferContainer, { timeout: 15_000 });
+
+    // Binding is done: the rail must move on to product confirmation. No slot
+    // is DISPATCH and no task is PROCESSING, so the wall must not claim sowing.
+    await expect(activeStep(page)).toHaveText('商品确认');
+    await expect(instruction(page)).toContainText('等待容器到达');
+    expect(
+      enabledPutWallSlots(viewAfterBind).filter((s) => s.putWallSlotStatus === 'DISPATCH'),
+      'no slot may be DISPATCH before scanning the SKU'
+    ).toHaveLength(0);
+
+    // Reproduce the reported mismatch: clicking/focusing the put-wall panel sets
+    // the server focus (chooseArea) to PUT_WALL_AREA even though the wall has no
+    // DISPATCH slot. The step rail and instruction must stay driven by the wall
+    // state instead of claiming "complete the dispatch".
+    await page.locator('.picking-wall__label').click();
+    await expect
+      .poll(async () => (await station.getView()).chooseArea, { timeout: 10_000 })
+      .toBe('PUT_WALL_AREA');
+    await expect(activeStep(page)).toHaveText('商品确认');
+    await expect(instruction(page)).not.toContainText('分播');
+    await expect(boundSlotCell).toBeVisible();
 
     // ----- Step 4: Robot delivers the source container (simulated) -----
     // The allocator may pick any container holding the SKU (another scenario,
@@ -175,6 +223,11 @@ test.describe('Station — Outbound Picking Flow', () => {
     // container area (the shelf header renders the container code).
     await expect(page.getByTestId('containerAreaEmpty')).toHaveCount(0);
     await expect(page.getByTestId('arrivedContainerCode')).toHaveText(sourceContainer, { timeout: 15_000 });
+
+    // The arrived container carries pending tasks, so the active step is still
+    // product confirmation and the instruction asks to scan the product.
+    await expect(activeStep(page)).toHaveText('商品确认');
+    await expect(instruction(page)).toContainText('扫描商品条码');
 
     // ----- Step 5: Scan the SKU in the SKU area -----
     const skuInput = page.locator('input[data-testid="scanSkuCode"]');
@@ -227,6 +280,11 @@ test.describe('Station — Outbound Picking Flow', () => {
       hexToRgb(SLOT_COLORS[dispatchColor] || '#ffffff')
     );
 
+    // The rail and instruction must match the DISPATCH slot on the wall.
+    await expect(activeStep(page)).toHaveText('播种');
+    await expect(instruction(page)).toContainText(slotCode);
+    await expect(instruction(page)).toContainText('放入');
+
     // ----- Step 7: Tap the slot to confirm the pick -----
     // After scanning, the bound slot becomes DISPATCH (待分拨); tapping it
     // completes the pick and the slot moves to WAITING_SEAL (待封箱).
@@ -236,6 +294,12 @@ test.describe('Station — Outbound Picking Flow', () => {
     // ----- Step 8: Tap the slot again to seal the container -----
     const sealSlotCell = page.locator('[data-testid="waitingSeal"]').filter({ hasText: slotCode });
     await expect(sealSlotCell).toBeVisible({ timeout: 15_000 });
+
+    // The wall slot is now WAITING_SEAL, so the instruction must ask to seal
+    // instead of asking to scan a product or dispatch.
+    await expect(instruction(page)).toContainText('封箱');
+    await expect(instruction(page)).toContainText(slotCode);
+
     await sealSlotCell.click();
     await page.waitForTimeout(2000);
 
@@ -259,5 +323,23 @@ test.describe('Station — Outbound Picking Flow', () => {
     expect(pickingOrder.pickingOrderStatus).toBe('PICKED');
     const finalView = await station.getView();
     console.log('[verify] slots:', (finalView.putWallArea.putWallViews[0].putWallSlots || []).map((s) => `${s.putWallSlotCode}:${s.putWallSlotStatus}`).join(' '));
+
+    // No slot is DISPATCH and no task remains: the rail must return to idle
+    // instead of staying on the sowing step.
+    expect(
+      enabledPutWallSlots(finalView).filter((s) => s.putWallSlotStatus === 'DISPATCH' || s.putWallSlotStatus === 'WAITING_SEAL'),
+      'all slots should be free after sealing'
+    ).toHaveLength(0);
+    expect(
+      (finalView.skuArea?.operationViews || []).flatMap((v) => v.operationTaskDTOs || []),
+      'no picking tasks may remain after sealing'
+    ).toHaveLength(0);
+    expect(
+      finalView.chooseArea ?? null,
+      'station focus must clear when no work remains'
+    ).toBeNull();
+    await expect(activeStep(page)).toHaveCount(0);
+    await expect(instruction(page)).not.toContainText('分播');
+    await expect(instruction(page)).not.toContainText('封箱');
   });
 });

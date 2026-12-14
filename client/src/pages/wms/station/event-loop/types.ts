@@ -50,6 +50,8 @@ export interface OperationTaskDTOS {
     targetContainerFace?: string
     targetContainerSlotCode?: string
     targetContainerId?: string
+    /** Put-wall slot this task must be sowed into. */
+    targetLocationCode?: string
 }
 
 interface ExtendInfo {

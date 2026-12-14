@@ -83,6 +83,7 @@ const config: WorkStationConfig<any> = {
     ],
     operationMap: OPERATION_MAP,
     layout: InstanceLayout,
+    fullscreen: true,
     debugType: DebugType.STATIC,
     mockData
 }

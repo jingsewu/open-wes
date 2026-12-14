@@ -67,6 +67,27 @@ test.describe('Station — View Contract', () => {
     expect(tagConfig.dispatch?.color, 'dispatch color must be configured').toBeTruthy();
     expect(tagConfig.waitingSeal?.color, 'waitingSeal color must be configured').toBeTruthy();
 
+    // DISPATCH is derived from PROCESSING tasks in the cache and is not a
+    // persistent slot state. A stale DISPATCH makes the UI claim work that no
+    // longer exists, so every DISPATCH slot must be backed by a PROCESSING task
+    // targeting it (and an idle wall must have none).
+    const processingTargets = new Set(
+      (view.skuArea?.operationViews || [])
+        .flatMap((operationView) => operationView.operationTaskDTOs || [])
+        .filter((task) => task.taskStatus === 'PROCESSING')
+        .map((task) => task.targetLocationCode)
+    );
+    const enabledSlots = (view.putWallArea.putWallViews || [])
+      .flatMap((wall) => wall.putWallSlots || [])
+      .filter((slot) => slot.enable !== false);
+    for (const slot of enabledSlots) {
+      if (slot.putWallSlotStatus !== 'DISPATCH') continue;
+      expect(
+        processingTargets.has(slot.putWallSlotCode),
+        `slot ${slot.putWallSlotCode} is DISPATCH without a PROCESSING task targeting it`
+      ).toBe(true);
+    }
+
     // ----- CONTAINER_ARRIVED: handled without breaking the view -----
     await station.containerArrived(containerCode);
     const container = await waitForContainer(station, containerCode);

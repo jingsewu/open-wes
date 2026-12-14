@@ -4,10 +4,10 @@ import {debounce} from "lodash"
 import history from "history/browser"
 import classNames from "classnames/bind"
 import type {FunctionComponent} from "react"
-import React, {createElement, memo, useRef, useState} from "react"
+import React, {createElement, useRef, useState} from "react"
 import {useTranslation} from "react-i18next"
 import {DEBOUNCE_TIME} from "@/pages/wms/station/constants/constant"
-import {useWorkStation} from "@/pages/wms/station/state"
+import {observer, useWorkStation} from "@/pages/wms/station/state"
 import type {ToastFn, WorkStationConfig} from "@/pages/wms/station/instances/types"
 import ActionHandler from "@/pages/wms/station/tab-actions"
 import type {EmitterPayload, TabAction} from "@/pages/wms/station/tab-actions/types"
@@ -264,4 +264,4 @@ const WorkStationLayoutToolbar = (props: FooterProps) => {
     )
 }
 
-export default memo(WorkStationLayoutToolbar)
+export default observer(WorkStationLayoutToolbar)
