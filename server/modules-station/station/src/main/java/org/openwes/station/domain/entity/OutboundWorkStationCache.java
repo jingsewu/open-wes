@@ -133,13 +133,13 @@ public class OutboundWorkStationCache extends WorkStationCache {
 
     public void processTasks(String skuCode) {
         log.info("work station: {} code: {} process sku: {} tasks", this.id, this.stationCode, skuCode);
-        this.chooseArea = null;
         getSkuArea().setScanCode(skuCode);
 
         ArrivedContainerCache processingContainer = getWorkLocationArea().getProcessingContainers().stream()
                 .findFirst().orElse(null);
         if (processingContainer == null) {
             log.error("work station: {} code: {} no processing containers", this.id, this.stationCode);
+            recalculateChooseArea();
             return;
         }
 
@@ -152,10 +152,11 @@ public class OutboundWorkStationCache extends WorkStationCache {
         // fields (quantity / priority) on the wall.
         getPutWallArea().refreshDispatchInfo(getSkuArea().getProcessingTasks(), getWorkStationConfig());
         getWorkLocationArea().refreshActiveContainerSlots(getSkuArea().getProcessingTasks());
+        recalculateChooseArea();
     }
 
     @Override
-    protected void recalculateChooseArea() {
+    public void recalculateChooseArea() {
         boolean hasTasks = getSkuArea() != null && getSkuArea().hasTasks();
         boolean hasContainers = getWorkLocationArea() != null && getWorkLocationArea().hasContainers();
         boolean hasPutWall = getPutWallArea() != null && getPutWallArea().hasWaitingBindingSlots();
@@ -169,6 +170,8 @@ public class OutboundWorkStationCache extends WorkStationCache {
             chooseArea(ChooseAreaEnum.PUT_WALL_AREA);
         } else if (hasContainers) {
             chooseArea(ChooseAreaEnum.CONTAINER_AREA);
+        } else {
+            this.chooseArea = null;
         }
     }
 

@@ -78,6 +78,7 @@ public class TapPutWallSlotHandler implements IBusinessHandler<TapPutWallSlotEve
             workStationCache.getPutWallArea().applySnapshot(snapshot);
         }
 
+        workStationCache.recalculateChooseArea();
         workStationRepository.save(workStationCache);
         ptlService.off(workStationCache.getId(), putWallSlot.getPtlTag());
     }

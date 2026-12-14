@@ -114,7 +114,7 @@ public class PutWallArea {
     public void refreshDispatchInfo(List<OperationTaskDTO> processingTasks, WorkStationConfigDTO workStationConfig) {
         if (putWallViews == null) return;
 
-        Map<String, List<OperationTaskDTO>> tasksBySlot = tasksOfCurrentContainer(processingTasks).stream()
+        Map<String, List<OperationTaskDTO>> tasksBySlot = processingTasks.stream()
                 .filter(task -> StringUtils.isNotEmpty(task.getTargetLocationCode()))
                 .collect(Collectors.groupingBy(OperationTaskDTO::getTargetLocationCode));
 
@@ -123,6 +123,13 @@ public class PutWallArea {
                 .forEach(slot -> {
                     List<OperationTaskDTO> tasks = tasksBySlot.get(slot.getPutWallSlotCode());
                     if (CollectionUtils.isEmpty(tasks)) {
+                        // DISPATCH is a cache-only state derived from processing tasks.
+                        // When the tasks are gone the slot is back to its persistent BOUND
+                        // state; leaving DISPATCH behind made the wall claim work that no
+                        // longer exists while the station offered no targets.
+                        if (PutWallSlotStatusEnum.DISPATCH == slot.getPutWallSlotStatus()) {
+                            slot.setPutWallSlotStatus(PutWallSlotStatusEnum.BOUND);
+                        }
                         slot.setPutWallSlotDesc(null);
                         slot.setQtyDispatched(null);
                         return;
@@ -133,23 +140,6 @@ public class PutWallArea {
                     slot.setQtyDispatched(tasks.stream().mapToInt(OperationTaskDTO::getRequiredQty).sum());
                     slot.setPutWallSlotDesc(buildPutWallSlotDesc(workStationConfig, tasks));
                 });
-    }
-
-    /**
-     * The view layer only described the tasks of the container slot currently being
-     * picked; keep that behaviour so quantities from other containers are not mixed in.
-     */
-    private List<OperationTaskDTO> tasksOfCurrentContainer(List<OperationTaskDTO> processingTasks) {
-        if (CollectionUtils.isEmpty(processingTasks)) {
-            return Collections.emptyList();
-        }
-        String currentSourceSlot = processingTasks.get(0).getSourceContainerSlot();
-        if (StringUtils.isEmpty(currentSourceSlot)) {
-            return processingTasks;
-        }
-        return processingTasks.stream()
-                .filter(task -> currentSourceSlot.equals(task.getSourceContainerSlot()))
-                .toList();
     }
 
     private List<WorkStationConfigDTO.PageFieldConfig> buildPutWallSlotDesc(

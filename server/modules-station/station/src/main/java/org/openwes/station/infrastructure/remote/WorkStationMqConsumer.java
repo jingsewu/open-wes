@@ -82,6 +82,7 @@ public class WorkStationMqConsumer {
                 .build();
 
         workStation.getPutWallArea().applySnapshot(slotSnapshot);
+        workStation.recalculateChooseArea();
         workStationCacheRepository.save(workStation);
 
         ptlService.reminderBind(event.getWorkStationId(), event.getPtlTag());
@@ -107,6 +108,7 @@ public class WorkStationMqConsumer {
                 .build();
 
         workStation.getPutWallArea().applySnapshot(slotSnapshot);
+        workStation.recalculateChooseArea();
         workStationCacheRepository.save(workStation);
 
         ptlService.reminderSeal(workStation.getId(), event.getPtlTag());

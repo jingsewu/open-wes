@@ -89,6 +89,16 @@ public class WorkStationCache {
         private String taskCode;
     }
 
+    public void pause() {
+        log.info("work station: {} code: {} pause", this.id, this.stationCode);
+        this.workStationStatus = WorkStationStatusEnum.PAUSED;
+    }
+
+    public void resume() {
+        log.info("work station: {} code: {} resume", this.id, this.stationCode);
+        this.workStationStatus = WorkStationStatusEnum.ONLINE;
+    }
+
     public void online(WorkStationDTO dto, OnlineEvent event) {
         log.info("work station: {} execute online: {}", this.id, event);
         this.workStationMode = dto.getWorkStationMode() == null ? event.getWorkStationMode() : dto.getWorkStationMode();
@@ -200,8 +210,8 @@ public class WorkStationCache {
         this.skuArea.setScanCode(barcode);
     }
 
-    // Protected hooks for subclass override
-    protected void recalculateChooseArea() {
+    // Extension hooks for subclass override
+    public void recalculateChooseArea() {
         // no-op in base — subclasses override
     }
 

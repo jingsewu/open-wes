@@ -47,6 +47,20 @@ class OutboundWorkStationCacheTest {
                 .getWorkLocationViews().get(0).getWorkLocationSlots().get(0);
         assertEquals(Set.of("SLOT1"), containerSlot.getActiveSlotCodes());
         assertTrue(cache.getPutWallArea().getPutWallViews().get(0).isActive());
+        assertEquals(org.openwes.station.api.constants.ChooseAreaEnum.PUT_WALL_AREA, cache.getChooseArea());
+    }
+
+    @Test
+    void recalculateChooseArea_clearsStaleSelectionWhenNoWorkRemains() {
+        OutboundWorkStationCache cache = cacheWithBoundSlotAndProcessingContainer();
+        cache.getSkuArea().getOperationViews().clear();
+        cache.setWorkLocationArea(new WorkLocationArea());
+        cache.getWorkLocationArea().setWorkLocationViews(new ArrayList<>());
+        cache.chooseArea(org.openwes.station.api.constants.ChooseAreaEnum.PUT_WALL_AREA);
+
+        cache.recalculateChooseArea();
+
+        org.junit.jupiter.api.Assertions.assertNull(cache.getChooseArea());
     }
 
     private OutboundWorkStationCache cacheWithBoundSlotAndProcessingContainer() {

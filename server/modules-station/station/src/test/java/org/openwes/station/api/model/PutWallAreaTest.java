@@ -166,6 +166,22 @@ class PutWallAreaTest {
     }
 
     @Test
+    void refreshDispatchInfo_revertsStaleDispatchToBoundWhenSlotHasNoTasks() {
+        putWallArea.refreshDispatchInfo(List.of(task("PS-1", 2, 5, 0, 0)),
+                configWith(field(PageFieldEnum.TO_BE_OPERATED_QTY, true)));
+        assertEquals(PutWallSlotStatusEnum.DISPATCH,
+                putWallArea.getSlot("PS-1").orElseThrow().getPutWallSlotStatus());
+
+        putWallArea.refreshDispatchInfo(Collections.emptyList(),
+                configWith(field(PageFieldEnum.TO_BE_OPERATED_QTY, true)));
+
+        PutWallSlotDTO slot = putWallArea.getSlot("PS-1").orElseThrow();
+        assertEquals(PutWallSlotStatusEnum.BOUND, slot.getPutWallSlotStatus());
+        assertNull(slot.getPutWallSlotDesc());
+        assertNull(slot.getQtyDispatched());
+    }
+
+    @Test
     void applySnapshot_clearsDispatchDescriptionWhenStatusLeavesDispatch() {
         putWallArea.refreshDispatchInfo(List.of(task("PS-1", 2, 5, 0, 0)),
                 configWith(field(PageFieldEnum.TO_BE_OPERATED_QTY, true)));

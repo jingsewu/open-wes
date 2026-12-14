@@ -134,7 +134,7 @@ public class StocktakeWorkStationCache extends WorkStationCache {
     }
 
     @Override
-    protected void recalculateChooseArea() {
+    public void recalculateChooseArea() {
         boolean hasTasks = getSkuArea() != null && getSkuArea().hasTasks();
         boolean hasContainers = getWorkLocationArea() != null && getWorkLocationArea().hasContainers();
 
@@ -142,6 +142,8 @@ public class StocktakeWorkStationCache extends WorkStationCache {
             chooseArea(ChooseAreaEnum.SKU_AREA);
         } else if (hasContainers) {
             chooseArea(ChooseAreaEnum.CONTAINER_AREA);
+        } else {
+            this.chooseArea = null;
         }
     }
 }

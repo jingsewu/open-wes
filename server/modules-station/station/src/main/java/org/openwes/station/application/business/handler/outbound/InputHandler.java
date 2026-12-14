@@ -73,6 +73,7 @@ public class InputHandler implements IBusinessHandler<String> {
         }
 
         workStationCache.clearInput();
+        workStationCache.recalculateChooseArea();
         workStationRepository.save(workStationCache);
 
         outboundPtlHelper.send(INPUT, workStationCache);

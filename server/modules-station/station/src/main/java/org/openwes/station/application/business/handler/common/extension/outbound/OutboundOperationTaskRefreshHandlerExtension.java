@@ -46,6 +46,7 @@ public class OutboundOperationTaskRefreshHandlerExtension
         }
 
         List<ArrivedContainerCache> doneContainers = outboundCache.queryTasksAndReturnRemovedContainers(taskService);
+        outboundCache.recalculateChooseArea();
         workStationRepository.save(outboundCache);
 
         if (CollectionUtils.isEmpty(doneContainers)) {
