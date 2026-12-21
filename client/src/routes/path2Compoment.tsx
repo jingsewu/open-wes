@@ -433,6 +433,15 @@ const menuRouter = [
         )
     },
     {
+        path: "/wms/data-center/outbound/unallocated-order",
+        name: (
+            <Translation>{(t) => t("wms.menu.unallocatedOutbound")}</Translation>
+        ),
+        component: lazy(
+            () => import("@/pages/wms/data_center/outbound/unallocated_order")
+        )
+    },
+    {
         path: "/wms/data-center/stock/order-schedule",
         name: <Translation>{(t) => t("wms.menu.orderDispatch")}</Translation>
     },

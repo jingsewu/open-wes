@@ -45,6 +45,14 @@ export const detailColumns = [
         dbField: "a.qty_required"
     },
     {
+        ...numberColumn("qtyAllocated", "table.qtyAllocated"),
+        dbField: "a.qty_allocated"
+    },
+    {
+        ...numberColumn("qtyUnallocated", "table.qtyUnallocated"),
+        dbField: "a.qty_required - a.qty_allocated"
+    },
+    {
         ...codeColumn("skuCode", "table.skuCode"),
         dbField: "a.sku_code"
     },

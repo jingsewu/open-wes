@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="wms_menu_add_unallocated_outbound" author="Kinser">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="u_menu"/>
+                <sqlCheck expectedResult="0">
+                    SELECT COUNT(*) FROM u_menu WHERE path = '/wms/data-center/outbound/unallocated-order'
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <comment>Add the unallocated outbound orders list under outbound management</comment>
+        <sql>
+            INSERT INTO u_menu (id, create_user, system_code, parent_id, type, title, description,
+                                permissions, order_num, icon, path, enable, create_time, update_time,
+                                update_user, iframe_show)
+            VALUES (202612210000000001, 'system', 'wms', 1002020000, 2, 'wms.menu.unallocatedOutbound', NULL,
+                    '/wms/data-center/outbound/unallocated-order', 3, NULL,
+                    '/wms/data-center/outbound/unallocated-order', 1,
+                    UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000, 'system', 0);
+        </sql>
+        <rollback>
+            DELETE FROM u_menu WHERE id = 202612210000000001;
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
