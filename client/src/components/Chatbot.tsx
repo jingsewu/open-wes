@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {useRef, useState} from "react";
 import "./Chatbot.css";
 import {SendOutlined} from "@ant-design/icons";
 import assistant from "@/icon/ai-assistant.png";
@@ -9,18 +9,28 @@ import {toast} from "amis";
 import {useTranslation} from "react-i18next";
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
+import rehypeSanitize from 'rehype-sanitize';
+
+interface ChatMessage {
+    id: number;
+    text: string;
+    sender: "user" | "ai";
+}
 
 const Chatbot = () => {
-    const [messages, setMessages] = useState<any[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
+    const messageIdRef = useRef(0);
     const {t} = useTranslation();
+
+    const nextMessageId = () => ++messageIdRef.current;
 
     const handleSend = async (messageText: string) => {
         if (messageText.trim() === "") return;
 
-        const newMessage = {text: messageText, sender: "user"};
-        setMessages([...messages, newMessage]);
+        const newMessage: ChatMessage = {id: nextMessageId(), text: messageText, sender: "user"};
+        setMessages((prevMessages) => [...prevMessages, newMessage]);
         setInput("");
         setLoading(true);
 
@@ -31,7 +41,7 @@ const Chatbot = () => {
             });
 
             if (response.data != null && response.status === 200) {
-                const aiMessage = {text: response.data, sender: "ai"};
+                const aiMessage: ChatMessage = {id: nextMessageId(), text: response.data, sender: "ai"};
                 setMessages((prevMessages) => [...prevMessages, aiMessage]);
             } else {
                 toast["error"]("chat error", "Message");
@@ -52,7 +62,7 @@ const Chatbot = () => {
         setInput(e.target.value);
     };
 
-    const topics: any[string] = t('ai.chat.topics', {returnObjects: true});
+    const topics = t('ai.chat.topics', {returnObjects: true}) as string[];
 
     return (
         <>
@@ -66,9 +76,9 @@ const Chatbot = () => {
 
                         <div>{t('ai.chat.whatICanDo')}</div>
                         <ul>
-                            {topics.map((topic: string, index: string) => (
+                            {topics.map((topic: string) => (
                                 <li
-                                    key={index}
+                                    key={topic}
                                     className="clickable-topic"
                                     onClick={() => handleTopicClick(topic)}
                                 >
@@ -88,30 +98,20 @@ const Chatbot = () => {
                 </div>
 
                 {/* Messages */}
-                {messages.map((message, index) => (
-                    <div key={index} className={`message-container ${message.sender}`}>
+                {messages.map((message) => (
+                    <div key={message.id} className={`message-container ${message.sender}`}>
                         <img
                             src={message.sender === "user" ? user : assistant}
                             alt={`${message.sender} avatar`}
                             className="avatar"
                         />
-                        {message.sender === "user" ? (
-                            <div
-                                className={`message ${message.sender}`}
-                                style={{ whiteSpace: "pre-wrap" }}
-                                dangerouslySetInnerHTML={{
-                                    __html: message.text.replace(/\\n/g, "<br/>"), // Ensure to sanitize input to prevent XSS
-                                }}
-                            />
-                        ) : (
-                            <ReactMarkdown
-                                className="markdown-container"
-                                remarkPlugins={[remarkBreaks]}
-                                rehypePlugins={[]} // Add any necessary rehype plugins here
-                            >
-                                {message.text}
-                            </ReactMarkdown>
-                        )}
+                        <ReactMarkdown
+                            className={message.sender === "user" ? `message ${message.sender}` : "markdown-container"}
+                            remarkPlugins={[remarkBreaks]}
+                            rehypePlugins={[rehypeSanitize]}
+                        >
+                            {message.text.replace(/\\n/g, "\n")}
+                        </ReactMarkdown>
                     </div>
                 ))}
                 {loading && (
