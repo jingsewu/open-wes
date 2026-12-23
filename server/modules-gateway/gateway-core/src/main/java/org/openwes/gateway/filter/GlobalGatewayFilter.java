@@ -98,10 +98,10 @@ public class GlobalGatewayFilter implements GlobalFilter, Ordered {
         String clientIp = Objects.requireNonNull(exchange.getRequest().getRemoteAddress()).getAddress().getHostAddress();
         String newHeader = (existingHeader == null) ? clientIp : existingHeader + ", " + clientIp;
 
-        //set username in request header
+        //set username in request header, and forward the verified token for service-side auth
         ServerHttpRequest newRequest = request.mutate()
                 .header("X-Forwarded-For", newHeader)
-                .header(SystemConstant.HEADER_AUTHORIZATION, "")
+                .header(SystemConstant.HEADER_AUTHORIZATION, token)
                 .header(AuthConstants.USERNAME, username)
                 .header(AuthConstants.AUTH_WAREHOUSE, "").build();
         return chain.filter(exchange.mutate().request(newRequest).build());

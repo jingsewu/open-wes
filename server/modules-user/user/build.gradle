@@ -28,6 +28,7 @@ dependencies {
 
     implementation "jakarta.servlet:jakarta.servlet-api"
 
+    testImplementation 'org.redisson:redisson-spring-boot-starter:3.20.1'
 }
 
 test {

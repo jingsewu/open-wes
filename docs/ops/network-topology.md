@@ -58,9 +58,10 @@ Internal Docker network (not routable from the Internet):
    published publicly.
 2. ~~`client/nginx.conf` proxies `/gw/` to `api-gateway:${HOST_IP}:8090` (host port).~~ Now proxies
    to the compose service `gateway-server:8090`.
-3. `wes-server` `SecurityConfiguration` still has `.anyRequest().permitAll()` and there is no
-   servlet JWT filter; authentication still relies on the gateway + network boundary (SEC-01
-   second half pending).
+3. `wes-server` now verifies the forwarded JWT itself (`JwtAuthenticationFilter`) and requires
+   authentication for everything except signin/token, OAuth2 login, health/metrics and API docs;
+   the gateway forwards the verified token. `station-server` still has no service-side JWT filter
+   and relies on the gateway + internal network boundary.
 4. Nacos is version 2.0.0 with default credentials and no auth enabled (SEC-03 pending).
 5. The Tencent Cloud deployment (106.54.219.140) uses per-service compose projects outside this
    repo; the same ingress policy must be applied there via the `openwes-deploy` skill.
