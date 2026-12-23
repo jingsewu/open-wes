@@ -1,0 +1,74 @@
+# Production Inventory
+
+> Phase 0 baseline for `docs/plans/2026-12-03-production-readiness-plan.md`.
+> Contains variable names and owners only — never real secret values.
+
+## Public ports
+
+| Service | Container port | Host mapping today | Intended exposure |
+|---------|----------------|--------------------|-------------------|
+| frontend (nginx) | 80 | `80:80` | Public 80/443 only |
+| gateway-server | 8090 | `127.0.0.1:8090:8090` | Internal only (frontend nginx proxies to `gateway-server:8090` over the compose network) |
+| wes-server | 9010 | `127.0.0.1:9010:9010` | Internal only |
+| station-server | 9040 | `127.0.0.1:9040:9040` | Internal/VLAN only |
+| mysql | 3306 | `127.0.0.1:3306:3306` | Internal only |
+| redis | 6379 | `127.0.0.1:6379:6379` | Internal only |
+| nacos | 8848/9848/9849 | `127.0.0.1:...` | Internal only |
+| prometheus | 9090 | `127.0.0.1:9090:9090` | Ops/VPN only |
+| grafana | 3000 | `127.0.0.1:3000:3000` | Ops/VPN only |
+| loki / alertmanager | 3100 / 9093 | `127.0.0.1:...` | Internal only |
+| exporters | 9100/9104/... | `127.0.0.1:...` | Prometheus only |
+
+> `docker-compose.yml` and `docker-compose.prod.yml` bind every non-80 port to `127.0.0.1`
+> (localhost-only, reachable through SSH tunnels for local tools/E2E). The Tencent Cloud
+> deployment uses per-service compose projects outside this repo; apply the same policy there.
+> Adding a service-side JWT filter and switching `SecurityConfiguration` to `authenticated()`
+> (the second half of SEC-01) is still pending.
+
+## Secrets and credentials
+
+| Variable | Consumed by | Source / storage | Owner | Rotation | Status |
+|----------|-------------|------------------|-------|----------|--------|
+| `JWT_SECRET` | wes-server (sign), gateway-server (verify) | gitignored `.env` / deploy env | maintainer | on suspicion | Required at startup since 2026-12-23 (>= 32 chars) |
+| `AZURE_CLIENT_SECRET` | wes-server OAuth2 client (via Nacos `${AZURE_CLIENT_SECRET}`) | gitignored `.env` | maintainer | rotate | Real Azure secret leaked in git history; rotation pending |
+| `DEEPSEEK_API_KEY` | wes-server / ai (`${DEEPSEEK_API_KEY}`) | gitignored `.env` | maintainer | on suspicion | Placeholder in repo |
+| `PINECONE_API_KEY` | wes-server (`${PINECONE_API_KEY:}`) | gitignored `.env` | maintainer | rotate | Old key leaked in git history; rotation pending |
+| `MYSQL_ROOT_PASSWORD` | mysql container | currently hardcoded `root` in compose | maintainer | — | Not yet externalized (SEC-03) |
+| `REDIS_PASSWORD` | redis container / Nacos Redisson config | currently empty | maintainer | — | Not yet externalized (SEC-03) |
+| `NACOS_AUTH_*` | nacos server + clients | currently `nacos/nacos` defaults | maintainer | — | Not yet externalized (SEC-03) |
+| `AI_SQL_ANALYSIS_READONLY_DB_PASSWORD` | wes-server AI SQL executor | Nacos `ai.sql-analysis.readonly-db-password` | maintainer | on suspicion | Optional SELECT-only account used when `ai.sql-analysis.enabled=true` |
+| `GRAFANA_ADMIN_PASSWORD` | grafana container | `.env`, default `admin` | maintainer | — | Externalized, weak default remains |
+| Application DB account | wes/station/ai datasource (Nacos configs) | currently `root/root` in `initdb.d/nacos_config.sql` | maintainer | — | Not yet moved to least-privilege account (SEC-03) |
+| Initial app admin password | `u_user` row 1 (`init_user.sql`) | bcrypt hash of default password | maintainer | — | Forced first-login change pending (SEC-03) |
+
+## External dependencies
+
+| Dependency | Used for | Configured in | Failure impact |
+|------------|----------|---------------|----------------|
+| Nacos 2.0.0 | service discovery + config for wes/station/gateway/ai | compose / server env | Startup failure, no discovery |
+| MySQL 8.0 | business data, Nacos config store | Nacos datasource config | Full outage |
+| Redis 7.2 | cache (db3), locks, session token cache | Nacos Redisson config | Login/session and station cache failures |
+| Kafka | event streaming (referenced by `kafka-exporter` target; no broker in repo compose) | monitoring config | Exporter target permanently down (OPS-04) |
+| DeepSeek API | AI chat / adapter draft generation | `DEEPSEEK_API_KEY` | AI features unavailable |
+| Azure AD OAuth | optional SSO login | `AZURE_CLIENT_SECRET` | SSO unavailable; local login still works |
+| Pinecone | AI RAG vector store | `PINECONE_API_KEY` | AI RAG unavailable; startup fails if key empty |
+| Grafana / Prometheus / Loki / AlertManager | monitoring | `monitoring/` | Observability loss |
+
+## Scheduled / background work
+
+| Job | Where | Notes |
+|-----|-------|-------|
+| Demo simulator (`openwes-mock`) | Tencent Cloud `/data/workspace/openwes-mock` | Not part of this repo; stop before deterministic E2E |
+| Liquibase migrations | wes-server startup | Changelogs under `server/server/wes-server/src/main/resources/db/changelog/` |
+| Domain event outbox / MQ consumers | wes-server, station-server | See `modules-utils/domain-event` |
+
+## Verification commands
+
+```bash
+# Which ports are published by the repo compose files
+grep -n "ports:" -A4 docker-compose.yml docker-compose.prod.yml
+
+# Secrets accidentally committed (should only show placeholders / examples)
+grep -RIn "sanandxuan\|root/root\|nacos/nacos\|client-secret:" \
+  --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=build .
+```
