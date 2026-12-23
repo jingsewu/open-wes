@@ -39,7 +39,7 @@
 | `AI_SQL_ANALYSIS_READONLY_DB_PASSWORD` | wes-server AI SQL executor | Nacos `ai.sql-analysis.readonly-db-password` | maintainer | on suspicion | Optional SELECT-only account used when `ai.sql-analysis.enabled=true` |
 | `GRAFANA_ADMIN_PASSWORD` | grafana container | `.env`, default `admin` | maintainer | — | Externalized, weak default remains |
 | Application DB account | wes/station/ai datasource (Nacos configs) | currently `root/root` in `initdb.d/nacos_config.sql` | maintainer | — | Not yet moved to least-privilege account (SEC-03) |
-| Initial app admin password | `u_user` row 1 (`init_user.sql`) | bcrypt hash of default password | maintainer | — | Forced first-login change pending (SEC-03) |
+| Initial app admin password | `u_user` row 1 (`init_user.sql`) | bcrypt hash of default password | maintainer | — | Seed hash is still the historical default; Liquibase flags it `must_change_password=1` so the first login forces a change. New users get an admin-set initial password (>= 8 chars) and resets return a random 12-char temporary password, both flagged for forced change |
 
 ## External dependencies
 

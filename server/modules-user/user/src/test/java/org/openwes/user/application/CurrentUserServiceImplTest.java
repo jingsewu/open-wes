@@ -85,6 +85,7 @@ public class CurrentUserServiceImplTest {
 
     @Test
     public void updateCurrentUserPassword_ValidInput_ShouldUpdatePassword() {
+        user.setMustChangePassword(true);
         when(userMapper.findByAccount("testUser")).thenReturn(user);
         when(passwordEncoder.matches("oldPassword", "encodedPassword")).thenReturn(true);
         when(passwordEncoder.encode("newPassword")).thenReturn("newEncodedPassword");
@@ -93,6 +94,7 @@ public class CurrentUserServiceImplTest {
 
         verify(userMapper).save(user);
         assertEquals("newEncodedPassword", user.getPassword());
+        assertEquals(false, user.isMustChangePassword());
     }
 
     @Test

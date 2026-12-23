@@ -11,4 +11,5 @@ public class AuthModel {
     private long expiresIn;
     private String refreshToken;
     private UserModel user;
+    private Boolean mustChangePassword;
 }

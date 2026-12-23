@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="u_user_add_must_change_password" author="Kinser">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="u_user"/>
+                <not>
+                    <columnExists tableName="u_user" columnName="must_change_password"/>
+                </not>
+            </and>
+        </preConditions>
+        <comment>Require users to change their password at next login after temporary/admin-set passwords</comment>
+        <sql>
+            ALTER TABLE u_user
+                ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0
+                    COMMENT '1 = user must change password at next login';
+        </sql>
+    </changeSet>
+
+    <changeSet id="u_user_force_admin_password_change" author="Kinser">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="u_user"/>
+                <columnExists tableName="u_user" columnName="must_change_password"/>
+            </and>
+        </preConditions>
+        <comment>Existing admin accounts seeded with a default password must change it on next login</comment>
+        <sql>
+            UPDATE u_user SET must_change_password = 1 WHERE account = 'admin';
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

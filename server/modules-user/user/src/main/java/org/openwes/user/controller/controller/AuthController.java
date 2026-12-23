@@ -60,7 +60,9 @@ public class AuthController {
         UserModel userModel = UserModel.builder().id(userDetails.getUser().getId())
                 .username(userDetails.getUsername()).icon(userDetails.getUser().getAvatar()).build();
 
-        return AuthModel.builder().token(tokenResponse.getToken()).user(userModel).expiresIn(tokenResponse.getExpiresIn()).build();
+        return AuthModel.builder().token(tokenResponse.getToken()).user(userModel)
+                .mustChangePassword(userDetails.getUser().isMustChangePassword())
+                .expiresIn(tokenResponse.getExpiresIn()).build();
     }
 
     @GetMapping("/signout")

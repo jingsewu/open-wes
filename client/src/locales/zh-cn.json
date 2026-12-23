@@ -699,6 +699,8 @@
     "userCenter.userManagement.table.mobilePhoneNumber": "手机号",
     "userCenter.userManagement.table.LoginIP": "登录ip",
     "userCenter.userManagement.form.role": "角色",
+    "userCenter.userManagement.form.password": "初始密码（至少8位）",
+    "userCenter.userManagement.tempPasswordTitle": "重置后的临时密码（仅显示一次）",
 
     "userCenter.loginLogs.title": "登录日志",
     "userCenter.loginLogs.table.loginTime": "登录时间",

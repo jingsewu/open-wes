@@ -61,6 +61,6 @@ public class CustomAuthenticationSuccessHandler implements AuthenticationSuccess
         TokenResponse tokenResponse = tokenUtils.generateJwtCookie(Lists.newArrayList(), user.getAccount(),
                 Collections.emptySet(), user.getTenantName());
         return AuthModel.builder().token(tokenResponse.getToken()).expiresIn(tokenResponse.getExpiresIn())
-                .user(userModel).build();
+                .user(userModel).mustChangePassword(user.isMustChangePassword()).build();
     }
 }

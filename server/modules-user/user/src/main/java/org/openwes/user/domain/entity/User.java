@@ -49,8 +49,12 @@ public class User extends UpdateUserPO {
     private String account;
 
     @Column(nullable = false, length = 128)
-    @Comment("Encrypted password hash - defaults to 123456 before first login")
-    private String password = "123456";
+    @Comment("Encrypted password hash")
+    private String password;
+
+    @Column(nullable = false)
+    @Comment("Whether the user must change the password at next login: 1=yes, 0=no")
+    private boolean mustChangePassword = false;
 
     @Column(nullable = false)
     @Comment("Account status: 1=Active can login, 0=Inactive blocked from login")

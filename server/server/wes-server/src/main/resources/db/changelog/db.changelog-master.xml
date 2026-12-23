@@ -32,5 +32,6 @@
     <include file="/db/changelog/db.changelog-20261023.xml"/>
     <include file="/db/changelog/db.changelog-20261123.xml"/>
     <include file="/db/changelog/db.changelog-20261221.xml"/>
+    <include file="/db/changelog/db.changelog-20261223.xml"/>
 
 </databaseChangeLog>

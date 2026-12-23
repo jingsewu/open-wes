@@ -10,6 +10,7 @@ import "@/scss/style.scss"
 import "@/scss/login.scss"
 import {withTranslation} from "react-i18next"
 import Language from "./Language"
+import ChangePasswordForm from "./ChangePassword"
 
 interface LoginFormValues {
     username: string
@@ -19,6 +20,7 @@ interface LoginFormValues {
 
 interface LoginFormState {
     submitting: boolean
+    mustChangePassword: boolean
 }
 
 /**
@@ -31,7 +33,8 @@ interface LoginFormState {
 @observer
 class LoginForm extends React.Component<any, LoginFormState> {
     state: LoginFormState = {
-        submitting: false
+        submitting: false,
+        mustChangePassword: false
     }
 
     handleFormSaved = (values: LoginFormValues) => {
@@ -50,6 +53,10 @@ class LoginForm extends React.Component<any, LoginFormState> {
             (res: any) => {
                 if (res.data != null && res.status === 200 && res.data.token != undefined) {
                     store.user.login(values.username, res.data.token)
+                    if (res.data.mustChangePassword) {
+                        this.setState({submitting: false, mustChangePassword: true})
+                        return
+                    }
                     Message({
                         type: MessageType.SUCCESS,
                         content: t("toast.loginSuccess"),
@@ -64,6 +71,12 @@ class LoginForm extends React.Component<any, LoginFormState> {
                 this.setState({submitting: false})
             }
         )
+    }
+
+    handleForcedPasswordChanged = () => {
+        const {history} = this.props
+        this.setState({mustChangePassword: false})
+        history.replace(`/dashboard`)
     }
 
     render() {
@@ -131,6 +144,12 @@ class LoginForm extends React.Component<any, LoginFormState> {
 
                     <p className="login-console__note">{t("login.contactAdmin")}</p>
                 </div>
+                <ChangePasswordForm
+                    isModalOpen={this.state.mustChangePassword}
+                    forced={true}
+                    onModalCancel={() => undefined}
+                    onSuccess={this.handleForcedPasswordChanged}
+                />
             </section>
         )
     }

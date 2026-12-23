@@ -22,7 +22,7 @@ public class CurrentUserServiceImpl implements CurrentUserService {
 
     @Override
     public void updateCurrentUserPassword(String currentUsername, String oldPassword, String newPassword) {
-        if (newPassword.length() < 6) {
+        if (newPassword.length() < 8) {
             throw new WmsException(UserErrorDescEnum.ERR_CRED_TOO_SHORT);
         }
         if (StringUtils.isEmpty(currentUsername)) {
@@ -36,6 +36,7 @@ public class CurrentUserServiceImpl implements CurrentUserService {
             throw new WmsException(UserErrorDescEnum.ERROR_WRONG_OLD_CRED);
         }
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
         userMapper.save(user);
     }
 

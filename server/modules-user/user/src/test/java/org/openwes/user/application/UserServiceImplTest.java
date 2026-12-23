@@ -102,6 +102,7 @@ public class UserServiceImplTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setAccount("newUser");
         userDTO.setRoleIds("1");
+        userDTO.setPassword("initialPass1");
 
         Role role = new Role();
         role.setCode("test");
@@ -114,6 +115,10 @@ public class UserServiceImplTest {
         when(roleMapper.findAllById(anySet())).thenReturn(Lists.newArrayList(role));
 
         assertDoesNotThrow(() -> userService.addUser(userDTO));
+        org.mockito.ArgumentCaptor<User> captor = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userMapper).save(captor.capture());
+        assertTrue(captor.getValue().isMustChangePassword());
+        assertEquals("encodedPassword", captor.getValue().getPassword());
     }
 
     @Test
@@ -216,6 +221,19 @@ public class UserServiceImplTest {
         when(userMapper.save(any(User.class))).thenReturn(new User());
 
         assertDoesNotThrow(() -> userService.resetPassword(1L, "newPassword"));
+        assertTrue(user.isMustChangePassword());
+    }
+
+    @Test
+    public void testAddUser_MissingPassword_ThrowsException() {
+        UserDTO userDTO = new UserDTO();
+        userDTO.setAccount("newUser");
+        userDTO.setRoleIds("1");
+        when(userMapper.findByAccount("newUser")).thenReturn(null);
+
+        WmsException exception = assertThrows(WmsException.class, () -> userService.addUser(userDTO));
+        assertEquals(UserErrorDescEnum.ERR_CRED_TOO_SHORT.getCode(), exception.getCode());
+        verify(userMapper, never()).save(any(User.class));
     }
 
     @Test

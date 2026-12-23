@@ -14,7 +14,7 @@ public class UserUpdatePasswordParam {
 
     @Schema(title = "新密码", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "新密码不能为空")
-    @Size(min = 6, message = "新密码长度不能小于6位")
+    @Size(min = 8, message = "新密码长度不能小于8位")
     private String newPassword;
 
     @Schema(title = "确认新密码", requiredMode = Schema.RequiredMode.REQUIRED)

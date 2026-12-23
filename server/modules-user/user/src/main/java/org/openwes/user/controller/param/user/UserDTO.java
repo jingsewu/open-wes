@@ -42,6 +42,10 @@ public class UserDTO {
     @Schema(name = "email", example = "邮箱")
     private String email;
 
+    @Schema(name = "password", example = "初始密码", description = "仅新增用户时使用，至少 8 位")
+    @Size(min = 8, max = 64, message = "密码长度需在8到64位之间")
+    private String password;
+
     public Set<Long> getRoleIds() {
         if (StringUtils.isEmpty(this.roleIds)) {
             return Collections.emptySet();

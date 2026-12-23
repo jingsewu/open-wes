@@ -17,9 +17,18 @@ import {
     editButton,
     exportButton,
     formDrawer,
-    linkAction,
     statusColumn
 } from "@/utils/amis/presets"
+
+const passwordField = {
+    label: "userCenter.userManagement.form.password",
+    type: "input-password",
+    name: "password",
+    required: true,
+    validations: {
+        minLength: 8
+    }
+}
 
 const form = [
     {
@@ -67,10 +76,12 @@ const form = [
     }
 ]
 
+const addForm = [...form.slice(0, 2), passwordField, ...form.slice(2)]
+
 const addDrawer = formDrawer({
     title: "userCenter.userManagement.addTitle",
     size: "lg",
-    body: form,
+    body: addForm,
     api: api_user_add,
     reload: "UserTable"
 })
@@ -151,12 +162,32 @@ const schema = crudPage({
             confirmText: "confirm.deleteUser",
             reload: "UserTable"
         }),
-        linkAction({
+        {
+            type: "button",
+            actionType: "ajax",
+            level: "link",
+            className: "owes-action",
             label: "button.resetPassword",
             api: api_user_reset_password,
             confirmText: "confirm.resetUserPassword",
-            confirmTitle: "button.resetPassword"
-        })
+            confirmTitle: "button.resetPassword",
+            feedback: {
+                type: "dialog",
+                title: "userCenter.userManagement.tempPasswordTitle",
+                size: "sm",
+                actions: [
+                    {
+                        type: "button",
+                        actionType: "cancel",
+                        label: "common.close"
+                    }
+                ],
+                body: {
+                    type: "tpl",
+                    tpl: "<div style='font-family:monospace;font-size:16px;padding:8px 0;user-select:all'>${tempPassword}</div>"
+                }
+            }
+        }
     ],
     empty: "emptyState.userManagement"
 })

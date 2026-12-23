@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.openwes.common.utils.http.Response;
 import org.openwes.user.application.UserRoleService;
 import org.openwes.user.application.UserService;
+import org.openwes.user.config.security.TempPasswordGenerator;
 import org.openwes.user.controller.common.BaseResource;
 import org.openwes.user.controller.param.user.UserDTO;
 import org.openwes.user.controller.param.user.UserUpdateStatusParam;
@@ -20,6 +21,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(BaseResource.API + "user")
@@ -68,8 +70,9 @@ public class UserController extends BaseResource {
     @PostMapping("/resetPassword/{id}")
     @Operation(summary = "重置密码")
     public Object resetPassword(@PathVariable long id) {
-        userService.resetPassword(id, "123456");
-        return Response.success();
+        String tempPassword = TempPasswordGenerator.generate();
+        userService.resetPassword(id, tempPassword);
+        return Response.success(Map.of("tempPassword", tempPassword));
     }
 
     @DeleteMapping("/{id}")

@@ -7,11 +7,16 @@ import { useTranslation } from "react-i18next"
 interface ChangePasswordFormProps {
     isModalOpen: boolean
     onModalCancel: () => void
+    /** When true the user must change the password before continuing; closing is disabled. */
+    forced?: boolean
+    onSuccess?: () => void
 }
 
 const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
     isModalOpen,
-    onModalCancel
+    onModalCancel,
+    forced = false,
+    onSuccess
 }) => {
     const { t } = useTranslation()
     const [form] = Form.useForm()
@@ -30,6 +35,7 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
                         content: res.data.msg
                     })
                     handleCancel()
+                    onSuccess?.()
                 })
                 .catch((error) => {
                     console.log("error", error)
@@ -49,8 +55,11 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
             title={t("button.changePassword")}
             open={isModalOpen}
             maskClosable={false}
+            closable={!forced}
+            keyboard={!forced}
+            cancelButtonProps={forced ? { style: { display: "none" } } : undefined}
             onOk={onFinish}
-            onCancel={handleCancel}
+            onCancel={forced ? undefined : handleCancel}
             destroyOnClose={true}
         >
             <Form
@@ -69,7 +78,7 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
                             required: true,
                             message: "Please input your old password!"
                         },
-                        { type: "string", min: 6 }
+                        { type: "string", min: 8 }
                     ]}
                     getValueFromEvent={(e) => {
                         return e.target.value.trim()
@@ -86,7 +95,7 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
                             required: true,
                             message: "Please input your new password!"
                         },
-                        { type: "string", min: 6 }
+                        { type: "string", min: 8 }
                     ]}
                     getValueFromEvent={(e) => {
                         return e.target.value.trim()

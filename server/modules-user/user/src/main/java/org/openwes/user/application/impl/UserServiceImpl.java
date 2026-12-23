@@ -86,11 +86,16 @@ public class UserServiceImpl implements UserService {
             throw new WmsException(UserErrorDescEnum.ERR_USER_NAME_EXISTS);
         }
 
+        String rawPassword = userDTO.getPassword();
+        if (StringUtils.isBlank(rawPassword) || rawPassword.length() < 8) {
+            throw new WmsException(UserErrorDescEnum.ERR_CRED_TOO_SHORT);
+        }
+
         User user = new User();
         BeanUtils.copyProperties(userDTO, user);
         // 设置密码
-        String password = user.getPassword();
-        user.setPassword(passwordEncoder.encode(password));
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setMustChangePassword(true);
         user.setLocked(0);
         user.setTenantName("");
         userMapper.save(user);
@@ -142,11 +147,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void resetPassword(Long userId, String newPassword) {
-        if (newPassword.length() < 6) {
+        if (newPassword.length() < 8) {
             throw new WmsException(UserErrorDescEnum.ERR_CRED_TOO_SHORT);
         }
         User user = userMapper.findById(userId).orElseThrow(() -> new WmsException(UserErrorDescEnum.NO_AUTHED_USER_FOUND));
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(true);
         userMapper.save(user);
     }
 

@@ -699,6 +699,8 @@
     "userCenter.userManagement.table.mobilePhoneNumber": "Mobile phone number",
     "userCenter.userManagement.table.LoginIP": "Login IP",
     "userCenter.userManagement.form.role": "Role",
+    "userCenter.userManagement.form.password": "Initial password (at least 8 characters)",
+    "userCenter.userManagement.tempPasswordTitle": "Temporary password (shown once)",
 
     "userCenter.loginLogs.title": "Login logs",
     "userCenter.loginLogs.table.loginTime": "Login time",
