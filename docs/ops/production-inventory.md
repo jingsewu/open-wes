@@ -33,19 +33,24 @@
 | `AZURE_CLIENT_SECRET` | wes-server OAuth2 client (via Nacos `${AZURE_CLIENT_SECRET}`) | gitignored `.env` | maintainer | rotate | Real Azure secret leaked in git history; rotation pending |
 | `DEEPSEEK_API_KEY` | wes-server / ai (`${DEEPSEEK_API_KEY}`) | gitignored `.env` | maintainer | on suspicion | Placeholder in repo |
 | `PINECONE_API_KEY` | wes-server (`${PINECONE_API_KEY:}`) | gitignored `.env` | maintainer | rotate | Old key leaked in git history; rotation pending |
-| `MYSQL_ROOT_PASSWORD` | mysql container | currently hardcoded `root` in compose | maintainer | — | Not yet externalized (SEC-03) |
-| `REDIS_PASSWORD` | redis container / Nacos Redisson config | currently empty | maintainer | — | Not yet externalized (SEC-03) |
-| `NACOS_AUTH_*` | nacos server + clients | currently `nacos/nacos` defaults | maintainer | — | Not yet externalized (SEC-03) |
+| `MYSQL_ROOT_PASSWORD` | mysql container (init, migrations grant, exporters) | gitignored `.env`, required by compose | maintainer | on suspicion | Externalized; compose fails fast when empty |
+| `MYSQL_APP_USER` / `MYSQL_APP_PASSWORD` | wes/ai runtime datasource via Nacos `${MYSQL_APP_USER}` / `${MYSQL_APP_PASSWORD}` | `.env`; created by `initdb.d/zz_create_app_users.sh` with DML-only privileges on `openwes.*` | maintainer | on suspicion | Externalized (fresh data directory); existing volumes need manual account creation |
+| `MYSQL_MIGRATION_USER` / `MYSQL_MIGRATION_PASSWORD` | Liquibase (`spring.liquibase.user/password`) | `.env`; created by the init script with DDL on `openwes.*` | maintainer | on suspicion | Externalized |
+| `MYSQL_NACOS_USER` / `MYSQL_NACOS_PASSWORD` | Nacos server datasource | `.env`; created by the init script with all privileges on `nacos_config.*` | maintainer | on suspicion | Externalized |
+| `REDIS_PASSWORD` | redis container (`--requirepass`), redis-exporter, Nacos Redisson `${REDIS_PASSWORD}` | gitignored `.env`, required by compose | maintainer | on suspicion | Externalized; AOF enabled |
+| `NACOS_AUTH_USERNAME` / `NACOS_AUTH_PASSWORD` | gateway/station/wes Nacos client (bootstrap + discovery) | `.env`; must match the Nacos console account | maintainer | on suspicion | Externalized; Nacos server auth enabled (`NACOS_AUTH_ENABLE=true`) |
+| `NACOS_AUTH_TOKEN` | Nacos server auth token key (base64, >= 32 bytes) | `.env` (`openssl rand -base64 32`) | maintainer | on suspicion | Externalized; required by compose |
+| `NACOS_AUTH_IDENTITY_KEY` / `NACOS_AUTH_IDENTITY_VALUE` | Nacos server-to-server identity | `.env` | maintainer | on suspicion | Externalized |
+| Nacos console default password | `nacos_config.users` seed (bcrypt hash of default `nacos`) | seeded from `initdb.d/nacos_config.sql` | maintainer | — | **Still the default**; change it in the Nacos console after first start and update `NACOS_AUTH_PASSWORD` |
 | `AI_SQL_ANALYSIS_READONLY_DB_PASSWORD` | wes-server AI SQL executor | Nacos `ai.sql-analysis.readonly-db-password` | maintainer | on suspicion | Optional SELECT-only account used when `ai.sql-analysis.enabled=true` |
 | `GRAFANA_ADMIN_PASSWORD` | grafana container | `.env`, default `admin` | maintainer | — | Externalized, weak default remains |
-| Application DB account | wes/station/ai datasource (Nacos configs) | currently `root/root` in `initdb.d/nacos_config.sql` | maintainer | — | Not yet moved to least-privilege account (SEC-03) |
 | Initial app admin password | `u_user` row 1 (`init_user.sql`) | bcrypt hash of default password | maintainer | — | Seed hash is still the historical default; Liquibase flags it `must_change_password=1` so the first login forces a change. New users get an admin-set initial password (>= 8 chars) and resets return a random 12-char temporary password, both flagged for forced change |
 
 ## External dependencies
 
 | Dependency | Used for | Configured in | Failure impact |
 |------------|----------|---------------|----------------|
-| Nacos 2.0.0 | service discovery + config for wes/station/gateway/ai | compose / server env | Startup failure, no discovery |
+| Nacos 2.0.0 | service discovery + config for wes/station/gateway/ai (auth enabled; server version upgrade still pending) | compose / server env | Startup failure, no discovery |
 | MySQL 8.0 | business data, Nacos config store | Nacos datasource config | Full outage |
 | Redis 7.2 | cache (db3), locks, session token cache | Nacos Redisson config | Login/session and station cache failures |
 | Kafka | event streaming (referenced by `kafka-exporter` target; no broker in repo compose) | monitoring config | Exporter target permanently down (OPS-04) |

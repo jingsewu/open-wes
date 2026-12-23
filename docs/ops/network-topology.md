@@ -62,7 +62,11 @@ Internal Docker network (not routable from the Internet):
    authentication for everything except signin/token, OAuth2 login, health/metrics and API docs;
    the gateway forwards the verified token. `station-server` still has no service-side JWT filter
    and relies on the gateway + internal network boundary.
-4. Nacos is version 2.0.0 with default credentials and no auth enabled (SEC-03 pending).
+4. Nacos auth is enabled via compose env (`NACOS_AUTH_ENABLE=true`, token and identity from `.env`), and
+   app/bootstrap configs use `${NACOS_AUTH_USERNAME}` / `${NACOS_AUTH_PASSWORD}`. Still pending:
+   change the seeded default Nacos console password after first start, and upgrade the server
+   version beyond 2.0.0 (SEC-03). Existing data directories do not run `initdb.d` — create the
+   MySQL app/migration/Nacos accounts manually and update the Nacos config placeholders.
 5. The Tencent Cloud deployment (106.54.219.140) uses per-service compose projects outside this
    repo; the same ingress policy must be applied there via the `openwes-deploy` skill.
 

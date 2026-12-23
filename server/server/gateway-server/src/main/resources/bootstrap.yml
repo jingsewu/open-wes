@@ -11,8 +11,8 @@ spring:
         file-extension: yml
         namespace: ${spring.profiles.active}
         group: openwes
-        username: nacos
-        password: nacos
+        username: ${NACOS_AUTH_USERNAME}
+        password: ${NACOS_AUTH_PASSWORD}
 
   main:
     web-application-type: reactive

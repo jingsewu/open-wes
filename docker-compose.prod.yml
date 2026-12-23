@@ -5,6 +5,7 @@ version: '3.8'
 #   IMAGE_BASE  e.g. ghcr.io/your-org/open-wes
 #   IMAGE_TAG   git SHA of the deployed commit
 #   JWT_SECRET  random signing secret shared by gateway and wes (>= 32 characters)
+#   Database/Redis/Nacos credentials: see .env.example (all required, compose fails fast)
 
 services:
   frontend:
@@ -20,6 +21,9 @@ services:
     image: ${IMAGE_BASE}/gateway:${IMAGE_TAG:-latest}
     environment:
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - generate at least 32 random characters with openssl rand -hex 32}"
+      NACOS_AUTH_USERNAME: "${NACOS_AUTH_USERNAME:?NACOS_AUTH_USERNAME is required}"
+      NACOS_AUTH_PASSWORD: "${NACOS_AUTH_PASSWORD:?NACOS_AUTH_PASSWORD is required}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
@@ -37,6 +41,10 @@ services:
   station-server:
     container_name: station
     image: ${IMAGE_BASE}/station:${IMAGE_TAG:-latest}
+    environment:
+      NACOS_AUTH_USERNAME: "${NACOS_AUTH_USERNAME:?NACOS_AUTH_USERNAME is required}"
+      NACOS_AUTH_PASSWORD: "${NACOS_AUTH_PASSWORD:?NACOS_AUTH_PASSWORD is required}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
     ports:
       - "127.0.0.1:9040:9040"
     volumes:
@@ -57,6 +65,13 @@ services:
     environment:
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - generate at least 32 random characters with openssl rand -hex 32}"
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      NACOS_AUTH_USERNAME: "${NACOS_AUTH_USERNAME:?NACOS_AUTH_USERNAME is required}"
+      NACOS_AUTH_PASSWORD: "${NACOS_AUTH_PASSWORD:?NACOS_AUTH_PASSWORD is required}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+      MYSQL_APP_USER: "${MYSQL_APP_USER:-openwes_app}"
+      MYSQL_APP_PASSWORD: "${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}"
+      MYSQL_MIGRATION_USER: "${MYSQL_MIGRATION_USER:-openwes_migrator}"
+      MYSQL_MIGRATION_PASSWORD: "${MYSQL_MIGRATION_PASSWORD:?MYSQL_MIGRATION_PASSWORD is required}"
     ports:
       - "127.0.0.1:9010:9010"
     volumes:
@@ -75,7 +90,14 @@ services:
     container_name: mysql
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
+      # Accounts created by initdb.d/zz_create_app_users.sh on first initialisation.
+      MYSQL_APP_USER: "${MYSQL_APP_USER:-openwes_app}"
+      MYSQL_APP_PASSWORD: "${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}"
+      MYSQL_MIGRATION_USER: "${MYSQL_MIGRATION_USER:-openwes_migrator}"
+      MYSQL_MIGRATION_PASSWORD: "${MYSQL_MIGRATION_PASSWORD:?MYSQL_MIGRATION_PASSWORD is required}"
+      MYSQL_NACOS_USER: "${MYSQL_NACOS_USER:-nacos_app}"
+      MYSQL_NACOS_PASSWORD: "${MYSQL_NACOS_PASSWORD:?MYSQL_NACOS_PASSWORD is required}"
       MYSQL_INNODB_BUFFER_POOL_SIZE: 2G
       MYSQL_INNODB_LOG_FILE_SIZE: 512M
       MYSQL_INNODB_FLUSH_LOG_AT_TRX_COMMIT: 2
@@ -89,7 +111,7 @@ services:
       - /data/mysql_data:/var/lib/mysql
       - ./initdb.d:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
       interval: 5s
       timeout: 10s
       retries: 10
@@ -102,10 +124,13 @@ services:
   redis:
     container_name: redis
     image: redis:7.2
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
       interval: 5s
       timeout: 10s
       retries: 10
@@ -127,8 +152,12 @@ services:
       SPRING_DATASOURCE_PLATFORM: mysql
       MYSQL_SERVICE_HOST: mysql
       MYSQL_SERVICE_DB_NAME: nacos_config
-      MYSQL_SERVICE_USER: root
-      MYSQL_SERVICE_PASSWORD: root
+      MYSQL_SERVICE_USER: "${MYSQL_NACOS_USER:-nacos_app}"
+      MYSQL_SERVICE_PASSWORD: "${MYSQL_NACOS_PASSWORD:?MYSQL_NACOS_PASSWORD is required}"
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: "${NACOS_AUTH_TOKEN:?NACOS_AUTH_TOKEN is required - generate with openssl rand -base64 32}"
+      NACOS_AUTH_IDENTITY_KEY: "${NACOS_AUTH_IDENTITY_KEY:?NACOS_AUTH_IDENTITY_KEY is required}"
+      NACOS_AUTH_IDENTITY_VALUE: "${NACOS_AUTH_IDENTITY_VALUE:?NACOS_AUTH_IDENTITY_VALUE is required}"
     depends_on:
       - mysql
     healthcheck:
@@ -234,7 +263,7 @@ services:
     ports:
       - "127.0.0.1:9104:9104"
     environment:
-      DATA_SOURCE_NAME: "root:root@(mysql:3306)/"
+      DATA_SOURCE_NAME: "root:${MYSQL_ROOT_PASSWORD}@(mysql:3306)/"
     depends_on:
       mysql:
         condition: service_healthy
@@ -249,6 +278,7 @@ services:
       - "127.0.0.1:9121:9121"
     environment:
       REDIS_ADDR: "redis:6379"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
     depends_on:
       redis:
         condition: service_healthy

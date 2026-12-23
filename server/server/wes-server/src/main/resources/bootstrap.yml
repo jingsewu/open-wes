@@ -16,13 +16,16 @@ spring:
         file-extension: yml
         namespace: ${spring.profiles.active}
         group: openwes
-        username: nacos
-        password: nacos
+        username: ${NACOS_AUTH_USERNAME}
+        password: ${NACOS_AUTH_PASSWORD}
   liquibase:
     enabled: true
     change-log: classpath:/db/changelog/db.changelog-master.xml
     database-change-log-table: l_change_log
     database-change-log-lock-table: l_change_log_lock
+    # DDL migrations use a separate account; the runtime datasource only has DML privileges.
+    user: ${MYSQL_MIGRATION_USER}
+    password: ${MYSQL_MIGRATION_PASSWORD}
   ai:
     openai:
       api-key: ${DEEPSEEK_API_KEY:}
