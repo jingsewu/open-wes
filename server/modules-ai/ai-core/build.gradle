@@ -16,8 +16,11 @@ dependencies {
 
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 
+    implementation "com.github.jsqlparser:jsqlparser:4.9"
     implementation "org.jsoup:jsoup"
     implementation "com.google.code.gson:gson"
 
     implementation "org.springframework.ai:spring-ai-pinecone-store-spring-boot-starter"
+
+    testImplementation 'org.redisson:redisson-spring-boot-starter:3.20.1'
 }

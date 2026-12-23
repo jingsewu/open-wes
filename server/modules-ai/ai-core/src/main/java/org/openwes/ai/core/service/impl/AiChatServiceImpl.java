@@ -6,12 +6,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.openwes.ai.api.dto.AnalysisResult;
 import org.openwes.ai.api.dto.CodeGenerationRequest;
 import org.openwes.ai.api.dto.JsFunctionGenerationRequest;
-import org.openwes.ai.api.utils.DatabaseSchemaUtils;
+import org.openwes.ai.core.config.AiSqlProperties;
 import org.openwes.ai.core.domain.DatabaseSchema;
 import org.openwes.ai.core.service.AiChatService;
 import org.openwes.ai.core.service.DatabaseSchemaService;
 import org.openwes.ai.core.template.AiPromptTemplate;
 import org.openwes.ai.core.tool.*;
+import org.openwes.ai.core.validation.SqlSafetyValidator;
 import org.openwes.common.utils.language.core.LanguageContext;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.QuestionAnswerAdvisor;
@@ -26,7 +27,6 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,9 +44,9 @@ public class AiChatServiceImpl implements AiChatService {
     private final ChatModel chatModel;
     private final DatabaseSchemaService databaseSchemaService;
     private final ChatMemory chatMemory;
-    private final DataSource dataSource;
     private final List<ITool> tools;
     private final VectorStore vectorStore;
+    private final AiSqlProperties aiSqlProperties;
 
     @Override
     public Flux<String> generateSql(String message, String conversationId, String contextWithErrors) throws SQLException {
@@ -106,6 +106,10 @@ public class AiChatServiceImpl implements AiChatService {
 
     @Override
     public AnalysisResult analysis(String message, String currentUser) throws SQLException {
+        if (!aiSqlProperties.isEnabled()) {
+            log.warn("AI SQL analysis is disabled; rejecting request from user={}", currentUser);
+            throw new IllegalStateException("AI SQL analysis is disabled");
+        }
 
         List<String> previousErrors = new ArrayList<>();
 
@@ -125,13 +129,14 @@ public class AiChatServiceImpl implements AiChatService {
                 String response = Objects.requireNonNull(reduce.block());
                 sql = handleSQL(response);
                 explanation = response.split("### EXPLANATION ###")[1].split("### END EXPLANATION ###")[0].trim();
-                columnMetadata = DatabaseSchemaUtils.getColumnMetadata(sql, dataSource);
-                log.info("SQL: {} , EXPLANATION: {}", sql, explanation);
+                SqlSafetyValidator.validate(sql);
+                columnMetadata = databaseSchemaService.getColumnMetadata(sql);
+                log.info("AI SQL analysis accepted: user={}, sql={}, explanation={}", currentUser, sql, explanation);
                 rows = databaseSchemaService.executeSql(sql);
 
                 return new AnalysisResult().setColumns(columnMetadata).setSql(sql).setExplanation(explanation).setData(rows);
             } catch (Exception e) {
-                log.error("Error executing SQL: {}", sql, e);
+                log.warn("AI SQL analysis attempt rejected: user={}, sql={}, reason={}", currentUser, sql, e.getMessage());
                 previousErrors.add(e.getMessage());
             }
         }

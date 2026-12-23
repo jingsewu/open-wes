@@ -2,13 +2,13 @@ package org.openwes.ai.core.service.impl;
 
 import com.google.common.collect.Lists;
 import lombok.RequiredArgsConstructor;
+import org.openwes.ai.api.dto.AnalysisResult;
 import org.openwes.ai.core.domain.DatabaseSchema;
 import org.openwes.ai.core.domain.TableSchema;
 import org.openwes.ai.core.service.DatabaseSchemaService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,8 +19,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class DatabaseSchemaServiceImpl implements DatabaseSchemaService {
 
-    private final DataSource dataSource;
     private final JdbcTemplate jdbcTemplate;
+    private final AiSqlExecutor aiSqlExecutor;
 
     @Override
     public DatabaseSchema extractSchema() throws SQLException {
@@ -82,7 +82,12 @@ public class DatabaseSchemaServiceImpl implements DatabaseSchemaService {
 
 
     @Override
+    public List<AnalysisResult.ColumnMetadata> getColumnMetadata(String sql) {
+        return aiSqlExecutor.getColumnMetadata(sql);
+    }
+
+    @Override
     public List<Map<String, Object>> executeSql(String sql) {
-        return jdbcTemplate.queryForList(sql);
+        return aiSqlExecutor.queryForList(sql);
     }
 }
