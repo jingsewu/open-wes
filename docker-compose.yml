@@ -13,8 +13,6 @@ services:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
     ports:
       - "80:80"
-    extra_hosts:
-      - "api-gateway:${HOST_IP}"  # Uses the variable from the command
     networks:
       - my-network
 
@@ -26,11 +24,13 @@ services:
       # the ${AZURE_CLIENT_SECRET} placeholder, resolved from here.
       # Supply it in a gitignored .env file next to this compose file.
       AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
+      # Signing secret for JWTs issued by wes-server and verified by the gateway.
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - generate at least 32 random characters with openssl rand -hex 32}"
     build:
       context: ./server/
       target: gateway
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     volumes:
       - gateway-logs:/app/logs
     depends_on:
@@ -50,7 +50,7 @@ services:
       context: ./server/
       target: station
     ports:
-      - "9040:9040"
+      - "127.0.0.1:9040:9040"
     volumes:
       - station-logs:/app/logs
     depends_on:
@@ -70,11 +70,12 @@ services:
     # resolved from the container environment. Supply it in a gitignored .env file.
     environment:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - generate at least 32 random characters with openssl rand -hex 32}"
     build:
       context: ./server/
       target: wes
     ports:
-      - "9010:9010"
+      - "127.0.0.1:9010:9010"
     volumes:
       - wes-logs:/app/logs
     depends_on:
@@ -102,7 +103,7 @@ services:
       MYSQL_MAX_CONNECTIONS: 1000
       MYSQL_INNODB_BUFFER_POOL_INSTANCES: 4
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - /data/mysql_data:/var/lib/mysql
       - ./initdb.d:/docker-entrypoint-initdb.d  # Mount SQL file for initialization
@@ -122,7 +123,7 @@ services:
     container_name: redis
     image: redis:7.2
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
@@ -139,9 +140,9 @@ services:
     container_name: nacos
     image: nacos/nacos-server:2.0.0
     ports:
-      - "8848:8848"
-      - "9848:9848"
-      - "9849:9849"
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      - "127.0.0.1:9849:9849"
     environment:
       MODE: standalone
       SPRING_DATASOURCE_PLATFORM: mysql
@@ -167,7 +168,7 @@ services:
     container_name: prometheus
     image: prom/prometheus:latest
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml
@@ -183,7 +184,7 @@ services:
     container_name: grafana
     image: grafana/grafana:latest
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
@@ -204,7 +205,7 @@ services:
     container_name: loki
     image: grafana/loki:latest
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml
       - loki-data:/loki
@@ -232,7 +233,7 @@ services:
     container_name: alertmanager
     image: prom/alertmanager:latest
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     volumes:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
     mem_limit: 64m
@@ -243,7 +244,7 @@ services:
     container_name: node-exporter
     image: prom/node-exporter:latest
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     mem_limit: 64m
     networks:
       - my-network
@@ -252,7 +253,7 @@ services:
     container_name: mysql-exporter
     image: prom/mysqld-exporter:latest
     ports:
-      - "9104:9104"
+      - "127.0.0.1:9104:9104"
     environment:
       DATA_SOURCE_NAME: "root:root@(mysql:3306)/"
     depends_on:
@@ -266,7 +267,7 @@ services:
     container_name: redis-exporter
     image: oliver006/redis_exporter:latest
     ports:
-      - "9121:9121"
+      - "127.0.0.1:9121:9121"
     environment:
       REDIS_ADDR: "redis:6379"
     depends_on:
@@ -280,7 +281,7 @@ services:
     container_name: kafka-exporter
     image: danielqsj/kafka-exporter:latest
     ports:
-      - "9308:9308"
+      - "127.0.0.1:9308:9308"
     command: ["--kafka.server=kafka:9092"]
     mem_limit: 64m
     networks:

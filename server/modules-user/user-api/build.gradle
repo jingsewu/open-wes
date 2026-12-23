@@ -10,6 +10,8 @@ dependencies {
     compileOnly 'com.auth0:java-jwt'
     compileOnly 'org.springframework.security.oauth:spring-security-oauth2'
 
+    testImplementation 'com.auth0:java-jwt'
+
     //TODO consider remove it
 //    compileOnly 'io.jsonwebtoken:jjwt:0.9.1'
 }
