@@ -22,8 +22,9 @@
 > `docker-compose.yml` and `docker-compose.prod.yml` bind every non-80 port to `127.0.0.1`
 > (localhost-only, reachable through SSH tunnels for local tools/E2E). The Tencent Cloud
 > deployment uses per-service compose projects outside this repo; apply the same policy there.
-> Adding a service-side JWT filter and switching `SecurityConfiguration` to `authenticated()`
-> (the second half of SEC-01) is still pending.
+> `wes-server` now verifies the forwarded JWT itself (`JwtAuthenticationFilter`) and requires
+> authentication on every non-public endpoint. `station-server` still relies on the gateway and
+> internal network boundary (see `docs/ops/network-topology.md`, gap 3).
 
 ## Secrets and credentials
 
@@ -43,7 +44,7 @@
 | `NACOS_AUTH_IDENTITY_KEY` / `NACOS_AUTH_IDENTITY_VALUE` | Nacos server-to-server identity | `.env` | maintainer | on suspicion | Externalized |
 | Nacos console default password | `nacos_config.users` seed (bcrypt hash of default `nacos`) | seeded from `initdb.d/nacos_config.sql` | maintainer | — | **Still the default**; change it in the Nacos console after first start and update `NACOS_AUTH_PASSWORD` |
 | `AI_SQL_ANALYSIS_READONLY_DB_PASSWORD` | wes-server AI SQL executor | Nacos `ai.sql-analysis.readonly-db-password` | maintainer | on suspicion | Optional SELECT-only account used when `ai.sql-analysis.enabled=true` |
-| `GRAFANA_ADMIN_PASSWORD` | grafana container | `.env`, default `admin` | maintainer | — | Externalized, weak default remains |
+| `GRAFANA_ADMIN_PASSWORD` | grafana container | `.env`, required by compose | maintainer | on suspicion | Externalized; compose fails fast when empty |
 | Initial app admin password | `u_user` row 1 (`init_user.sql`) | bcrypt hash of default password | maintainer | — | Seed hash is still the historical default; Liquibase flags it `must_change_password=1` so the first login forces a change. New users get an admin-set initial password (>= 8 chars) and resets return a random 12-char temporary password, both flagged for forced change |
 
 ## External dependencies

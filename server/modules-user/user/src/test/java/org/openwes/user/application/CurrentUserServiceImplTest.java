@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import org.openwes.common.utils.exception.WmsException;
 import org.openwes.common.utils.exception.code_enum.UserErrorDescEnum;
+import org.openwes.common.utils.constants.RedisConstants;
+import org.openwes.common.utils.utils.RedisUtils;
 import org.openwes.user.application.impl.CurrentUserServiceImpl;
 import org.openwes.user.controller.param.user.UserInfoUpdatedParam;
 import org.openwes.user.domain.entity.User;
@@ -33,6 +35,9 @@ public class CurrentUserServiceImplTest {
 
     @Mock
     private UserTransfer userTransfer;
+
+    @Mock
+    private RedisUtils redisUtils;
 
     @InjectMocks
     private CurrentUserServiceImpl currentUserService;
@@ -95,6 +100,7 @@ public class CurrentUserServiceImplTest {
         verify(userMapper).save(user);
         assertEquals("newEncodedPassword", user.getPassword());
         assertEquals(false, user.isMustChangePassword());
+        verify(redisUtils).delete(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + "testUser");
     }
 
     @Test

@@ -1,5 +1,5 @@
 import * as React from "react"
-import {Button, Checkbox, Form, Input} from "antd"
+import {Alert, Button, Checkbox, Form, Input} from "antd"
 import Message, {MessageType} from "@/pages/wms/station/widgets/message"
 
 import {inject, observer} from "mobx-react"
@@ -21,6 +21,7 @@ interface LoginFormValues {
 interface LoginFormState {
     submitting: boolean
     mustChangePassword: boolean
+    notice: string | null
 }
 
 /**
@@ -34,7 +35,20 @@ interface LoginFormState {
 class LoginForm extends React.Component<any, LoginFormState> {
     state: LoginFormState = {
         submitting: false,
-        mustChangePassword: false
+        mustChangePassword: false,
+        notice: null
+    }
+
+    componentDidMount() {
+        try {
+            const notice = sessionStorage.getItem("owes.sessionNotice")
+            if (notice) {
+                sessionStorage.removeItem("owes.sessionNotice")
+                this.setState({notice})
+            }
+        } catch {
+            // sessionStorage unavailable — nothing to show.
+        }
     }
 
     handleFormSaved = (values: LoginFormValues) => {
@@ -91,6 +105,20 @@ class LoginForm extends React.Component<any, LoginFormState> {
                 <div className="login-console__body">
                     <h2 className="login-console__title">{t("login.title")}</h2>
                     <p className="login-console__sub">{t("login.subtitle")}</p>
+
+                    {this.state.notice && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            role="status"
+                            message={t(
+                                this.state.notice === "mustChangePassword"
+                                    ? "login.mustChangePasswordNotice"
+                                    : "login.sessionExpired"
+                            )}
+                            style={{marginBottom: 16}}
+                        />
+                    )}
 
                     <Form
                         name="login"

@@ -85,9 +85,15 @@ public class GlobalGatewayFilter implements GlobalFilter, Ordered {
         }
 
         String username = jwt.getClaim(AuthConstants.USERNAME).asString();
-        String tokenCache = redisUtils.get(RedisConstants.USER_TOKEN_CACHE + username);
-        if (StringUtils.isEmpty(tokenCache) || !StringUtils.equals(tokenCache, token)) {
-            return unauthorized(requestUrl, exchange.getResponse(), "user is already logged in on another device. Please log in again.");
+        if (!redisUtils.setContains(RedisConstants.USER_SESSION_TOKENS_CACHE + username, token)) {
+            return unauthorized(requestUrl, exchange.getResponse(), "session is invalid or has expired. Please log in again.");
+        }
+
+        if (StringUtils.isNotEmpty(redisUtils.get(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + username))
+                && !isAllowedWhilePasswordChangeRequired(requestUrl, request.getMethod())) {
+            exchange.getResponse().getHeaders().set("X-Must-Change-Password", "true");
+            return ResponseUtil.webFluxResponseWriter(exchange.getResponse(), SystemConstant.APPLICATION_JSON_UTF8,
+                    HttpStatus.FORBIDDEN, "password change required before using other endpoints.");
         }
 
         if (!verifyAuthorization(jwt, requestUrl, request.getMethod())) {
@@ -114,6 +120,13 @@ public class GlobalGatewayFilter implements GlobalFilter, Ordered {
             token = request.getQueryParams().getFirst(SystemConstant.HEADER_AUTHORIZATION);
         }
         return token;
+    }
+
+    private boolean isAllowedWhilePasswordChangeRequired(String path, HttpMethod method) {
+        if ("/user/api/auth/signout".equals(path)) {
+            return true;
+        }
+        return HttpMethod.POST.equals(method) && "/user/api/currentUser/password".equals(path);
     }
 
     private List<String> getAuthWarehouse(DecodedJWT jwt) {

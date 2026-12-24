@@ -14,7 +14,9 @@ import static org.mockito.Mockito.when;
 
 import org.openwes.common.utils.exception.WmsException;
 import org.openwes.common.utils.exception.code_enum.UserErrorDescEnum;
+import org.openwes.common.utils.constants.RedisConstants;
 import org.openwes.common.utils.user.AuthConstants;
+import org.openwes.common.utils.utils.RedisUtils;
 import org.openwes.common.utils.user.UserContext;
 import org.openwes.user.api.dto.constants.UserTypeEnum;
 import org.openwes.user.application.impl.UserServiceImpl;
@@ -67,6 +69,8 @@ public class UserServiceImplTest {
 
     @Mock
     private UserTransfer userTransfer;
+    @Mock
+    private RedisUtils redisUtils;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -215,6 +219,7 @@ public class UserServiceImplTest {
     public void testResetPassword_Success() {
         User user = new User();
         user.setId(1L);
+        user.setAccount("resetUser");
 
         when(userMapper.findById(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode("newPassword")).thenReturn("encodedPassword");
@@ -222,6 +227,8 @@ public class UserServiceImplTest {
 
         assertDoesNotThrow(() -> userService.resetPassword(1L, "newPassword"));
         assertTrue(user.isMustChangePassword());
+        verify(redisUtils).deleteSet(RedisConstants.USER_SESSION_TOKENS_CACHE + "resetUser");
+        verify(redisUtils).delete(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + "resetUser");
     }
 
     @Test

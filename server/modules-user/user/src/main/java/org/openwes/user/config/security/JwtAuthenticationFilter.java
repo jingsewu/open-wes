@@ -38,6 +38,9 @@ import java.util.stream.Collectors;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String MUST_CHANGE_PASSWORD_HEADER = "X-Must-Change-Password";
+    private static final String CHANGE_PASSWORD_PATH = "/api/currentUser/password";
+    private static final String SIGNOUT_PATH = "/api/auth/signout";
 
     private final JwtUtils jwtUtils;
     private final RedisUtils redisUtils;
@@ -50,7 +53,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
+        if (mustChangePasswordRequired(username) && !isAllowedWhilePasswordChangeRequired(request)) {
+            SecurityContextHolder.clearContext();
+            rejectForPasswordChange(response);
+            return;
+        }
         filterChain.doFilter(new VerifiedUsernameRequestWrapper(request, username), response);
+    }
+
+    private boolean mustChangePasswordRequired(String username) {
+        return redisUtils.get(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + username) != null;
+    }
+
+    private boolean isAllowedWhilePasswordChangeRequired(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        if (SIGNOUT_PATH.equals(uri)) {
+            return true;
+        }
+        return "POST".equalsIgnoreCase(request.getMethod()) && CHANGE_PASSWORD_PATH.equals(uri);
+    }
+
+    private void rejectForPasswordChange(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setHeader(MUST_CHANGE_PASSWORD_HEADER, "true");
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"msg\":\"Password change required\","
+                + "\"description\":\"You must change your password before continuing\"}");
     }
 
     private String authenticate(HttpServletRequest request) {
@@ -64,9 +92,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (StringUtils.isBlank(username)) {
                 return null;
             }
-            String activeToken = redisUtils.get(RedisConstants.USER_TOKEN_CACHE + username);
-            if (!StringUtils.equals(activeToken, token)) {
-                log.debug("JWT rejected for user {}: token is not the active session", username);
+            if (!redisUtils.setContains(RedisConstants.USER_SESSION_TOKENS_CACHE + username, token)) {
+                log.debug("JWT rejected for user {}: token is not an active session", username);
                 return null;
             }
             List<SimpleGrantedAuthority> authorities = extractAuthorities(jwt);

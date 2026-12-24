@@ -15,8 +15,10 @@ import org.openwes.user.controller.param.auth.AuthTokenResult;
 import org.openwes.user.controller.param.login.LoginRequest;
 import org.openwes.user.domain.entity.Role;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RestController
@@ -55,7 +58,14 @@ public class AuthController {
         TokenResponse tokenResponse = jwtUtils.generateJwtCookie(authorities, userDetails.getUsername(), authWarehouseCodes,
                 userDetails.getUser().getTenantName());
 
-        redisUtils.set(RedisConstants.USER_TOKEN_CACHE + userDetails.getUsername(), tokenResponse.getToken(), tokenResponse.getExpiresIn());
+        redisUtils.setAdd(RedisConstants.USER_SESSION_TOKENS_CACHE + userDetails.getUsername(),
+                tokenResponse.getToken(), tokenResponse.getExpiresIn(), TimeUnit.SECONDS);
+        String mustChangeKey = RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + userDetails.getUsername();
+        if (userDetails.getUser().isMustChangePassword()) {
+            redisUtils.set(mustChangeKey, "1", tokenResponse.getExpiresIn());
+        } else {
+            redisUtils.delete(mustChangeKey);
+        }
 
         UserModel userModel = UserModel.builder().id(userDetails.getUser().getId())
                 .username(userDetails.getUsername()).icon(userDetails.getUser().getAvatar()).build();
@@ -66,10 +76,22 @@ public class AuthController {
     }
 
     @GetMapping("/signout")
-    public Response<Object> logoutUser() {
+    public Response<Object> logoutUser(HttpServletRequest request) {
         String username = UserContext.getCurrentUser();
-        redisUtils.delete(RedisConstants.USER_TOKEN_CACHE + username);
+        String token = resolveToken(request);
+        if (StringUtils.isNotBlank(username) && StringUtils.isNotBlank(token)) {
+            // End only the session that is signing out; other sessions stay signed in.
+            redisUtils.setRemove(RedisConstants.USER_SESSION_TOKENS_CACHE + username, token);
+        }
         return Response.success();
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (StringUtils.isBlank(header)) {
+            return null;
+        }
+        return header.startsWith("Bearer ") ? header.substring("Bearer ".length()).trim() : header.trim();
     }
 
     @PostMapping("token")

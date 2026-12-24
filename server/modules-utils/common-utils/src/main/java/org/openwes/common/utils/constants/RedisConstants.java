@@ -110,9 +110,16 @@ public class RedisConstants {
     public static final String TENANT_CONFIG_CACHE = "tenant:tenant:config:cache";
 
     /**
-     * User module
+     * User module: Redis set of active session tokens per username. Multiple sessions
+     * (browser tabs, workstations) may stay signed in at the same time; each login adds
+     * its token and each signout removes only its own token.
      */
-    public static final String USER_TOKEN_CACHE = "user:token:cache:";
+    public static final String USER_SESSION_TOKENS_CACHE = "user:session:tokens:cache:";
+    /**
+     * Set while a user must change the password (initial/temporary password) and may
+     * therefore only call the change-password and signout endpoints.
+     */
+    public static final String USER_MUST_CHANGE_PASSWORD_CACHE = "user:must-change-password:cache:";
 
     /**
      * PAD接收SKU缓存

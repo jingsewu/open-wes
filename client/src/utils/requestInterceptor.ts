@@ -93,15 +93,47 @@ export default function request(config: RequestConfig) {
             }
         }
 
+        const isActiveSessionFailure = (): boolean => {
+            // A lingering request from an older session (e.g. a background tab or an
+            // in-flight call from before a re-login) must not clear the active session.
+            const requestToken =
+                typeof config.headers?.Authorization === "string"
+                    ? config.headers.Authorization
+                    : ""
+            const activeToken = localStorage.getItem("ws_token")
+            return !!requestToken && !!activeToken && requestToken === activeToken
+        }
+
+        const endSession = (notice: "expired" | "mustChangePassword", redirectUrl?: string) => {
+            localStorage.setItem("Authorization", "")
+            localStorage.removeItem("ws_token")
+            try {
+                sessionStorage.setItem("owes.sessionNotice", notice)
+            } catch {
+                // sessionStorage unavailable (private mode/quota) — redirect still works.
+            }
+            window.location.href = redirectUrl || "/login"
+        }
+
         let onFail = (res: any) => {
             console.error("request failed, url: ", config.url)
             let response = res.response
             if (response?.status == 401) {
                 // 未登陆
-                console.warn("redirect url: ", response.data.redirectUrl)
-                localStorage.setItem("Authorization", "")
-                localStorage.removeItem("ws_token")
-                window.location.href = response.data.redirectUrl || "/login"
+                console.warn("redirect url: ", response.data?.redirectUrl)
+                if (isActiveSessionFailure()) {
+                    endSession("expired", response.data?.redirectUrl)
+                } else {
+                    console.warn("ignoring 401 that does not belong to the active session, url: ", config.url)
+                    reject(res)
+                }
+            } else if (response?.status == 403 && response.headers?.["x-must-change-password"] === "true") {
+                // The account still uses a temporary password; sign in again to reach the forced change dialog.
+                if (isActiveSessionFailure()) {
+                    endSession("mustChangePassword")
+                } else {
+                    reject(res)
+                }
             } else if (res.status == 402) {
                 // 无权限
                 console.warn("not permission, url: ", config.url)

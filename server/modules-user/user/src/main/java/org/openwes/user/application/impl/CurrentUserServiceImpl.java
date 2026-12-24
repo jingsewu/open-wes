@@ -1,7 +1,9 @@
 package org.openwes.user.application.impl;
 
+import org.openwes.common.utils.constants.RedisConstants;
 import org.openwes.common.utils.exception.WmsException;
 import org.openwes.common.utils.exception.code_enum.UserErrorDescEnum;
+import org.openwes.common.utils.utils.RedisUtils;
 import org.openwes.user.application.CurrentUserService;
 import org.openwes.user.controller.param.user.UserInfoUpdatedParam;
 import org.openwes.user.domain.entity.User;
@@ -19,6 +21,7 @@ public class CurrentUserServiceImpl implements CurrentUserService {
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
     private final UserTransfer userTransfer;
+    private final RedisUtils redisUtils;
 
     @Override
     public void updateCurrentUserPassword(String currentUsername, String oldPassword, String newPassword) {
@@ -38,6 +41,7 @@ public class CurrentUserServiceImpl implements CurrentUserService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         userMapper.save(user);
+        redisUtils.delete(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + currentUsername);
     }
 
     @Override

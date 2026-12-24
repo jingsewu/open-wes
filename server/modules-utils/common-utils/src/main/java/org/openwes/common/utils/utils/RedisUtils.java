@@ -44,6 +44,27 @@ public class RedisUtils {
         redissonClient.getBucket(generateKey(key)).delete();
     }
 
+    /**
+     * Add a member to a Redis set and refresh the set TTL.
+     */
+    public void setAdd(String key, String value, long expires, TimeUnit timeUnit) {
+        RSet<String> set = redissonClient.getSet(generateKey(key));
+        set.add(value);
+        set.expire(Duration.ofMillis(timeUnit.toMillis(expires)));
+    }
+
+    public boolean setContains(String key, String value) {
+        return redissonClient.getSet(generateKey(key)).contains(value);
+    }
+
+    public void setRemove(String key, String value) {
+        redissonClient.getSet(generateKey(key)).remove(value);
+    }
+
+    public void deleteSet(String key) {
+        redissonClient.getSet(generateKey(key)).delete();
+    }
+
     public void close() {
         redissonClient.shutdown();
     }

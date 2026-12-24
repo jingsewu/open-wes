@@ -9,9 +9,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.openwes.common.utils.constants.RedisConstants;
 import org.openwes.common.utils.exception.WmsException;
 import org.openwes.common.utils.exception.code_enum.UserErrorDescEnum;
 import org.openwes.common.utils.user.AuthConstants;
+import org.openwes.common.utils.utils.RedisUtils;
 import org.openwes.common.utils.user.UserContext;
 import org.openwes.user.api.dto.constants.UserTypeEnum;
 import org.openwes.user.api.dto.constants.YesOrNoEnum;
@@ -49,6 +51,7 @@ public class UserServiceImpl implements UserService {
     private final UserRoleMapper userRoleMapper;
     private final RoleMenuMapper roleMenuMapper;
     private final UserTransfer userTransfer;
+    private final RedisUtils redisUtils;
 
     @Override
     public User getByAccount(String account) {
@@ -154,6 +157,11 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(true);
         userMapper.save(user);
+        if (StringUtils.isNotBlank(user.getAccount())) {
+            // Force the user to sign in again with the temporary password.
+            redisUtils.deleteSet(RedisConstants.USER_SESSION_TOKENS_CACHE + user.getAccount());
+            redisUtils.delete(RedisConstants.USER_MUST_CHANGE_PASSWORD_CACHE + user.getAccount());
+        }
     }
 
     @Override
