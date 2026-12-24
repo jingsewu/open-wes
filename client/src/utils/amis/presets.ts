@@ -291,6 +291,11 @@ export interface CrudPageOptions {
     operationWidth?: number
     /** Page data merged over the default dictionary. */
     data?: Record<string, unknown>
+    /**
+     * Sync the CRUD query with the URL. Off by default because the tabbed shell
+     * owns routing; enable it on pages that accept filter deep links.
+     */
+    syncLocation?: boolean
 }
 
 export function crudPage(options: CrudPageOptions): Schema {
@@ -324,7 +329,7 @@ export function crudPage(options: CrudPageOptions): Schema {
     const crud: Schema = {
         type: "crud",
         name: options.name,
-        syncLocation: false,
+        syncLocation: options.syncLocation ?? false,
         api: options.api,
         ...(Object.keys(defaultParams).length
             ? { defaultParams }
@@ -558,6 +563,7 @@ export function linkAction(options: {
     confirmTitle?: string
     danger?: boolean
     disabledOn?: string
+    disabledTip?: string
     reload?: string
 }): Schema {
     return {
@@ -571,6 +577,9 @@ export function linkAction(options: {
         api: options.api,
         ...(options.disabledOn
             ? { disabledOn: options.disabledOn }
+            : {}),
+        ...(options.disabledTip
+            ? { disabledTip: options.disabledTip }
             : {}),
         ...(options.confirmText ? { confirmText: options.confirmText } : {}),
         ...(options.confirmTitle

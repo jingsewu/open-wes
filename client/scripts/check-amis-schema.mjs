@@ -357,6 +357,50 @@ for (const file of schemaFiles) {
     }
 }
 
+// 11. Locale hygiene:
+//     - zh-cn and en-us must carry the exact same key set.
+//     - Chinese menu-title keys (the sidebar translates menu titles by looking
+//       them up directly) must have a real English translation in en-us.
+const CJK_PATTERN = /[\u4e00-\u9fff]/
+const localeByName = Object.fromEntries(LOCALES.map((locale) => [locale.name, locale]))
+
+function localeLineNumber(file, key) {
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/)
+    const needle = `"${key}":`
+    const index = lines.findIndex((line) => line.trim().startsWith(needle))
+    return index >= 0 ? index + 1 : 1
+}
+
+for (const locale of LOCALES) {
+    const otherName = locale.name === "zh-cn" ? "en-us" : "zh-cn"
+    const otherKeys = new Set(Object.keys(localeByName[otherName].messages))
+    for (const key of Object.keys(locale.messages)) {
+        if (!otherKeys.has(key)) {
+            const file = path.join(ROOT, "src", "locales", `${locale.name}.json`)
+            add(
+                file,
+                localeLineNumber(file, key),
+                "error",
+                "locale-parity",
+                `"${key}" is missing from ${otherName}.json`
+            )
+        }
+    }
+}
+
+const englishLocaleFile = path.join(ROOT, "src", "locales", "en-us.json")
+for (const [key, value] of Object.entries(localeByName["en-us"].messages)) {
+    if (CJK_PATTERN.test(key) && CJK_PATTERN.test(String(value))) {
+        add(
+            englishLocaleFile,
+            localeLineNumber(englishLocaleFile, key),
+            "error",
+            "locale-menu-translation",
+            `"${key}" is not translated in en-us.json`
+        )
+    }
+}
+
 findings.sort(
     (a, b) =>
         a.file.localeCompare(b.file) || a.line - b.line

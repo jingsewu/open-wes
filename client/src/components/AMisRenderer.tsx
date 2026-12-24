@@ -19,6 +19,44 @@ const lang: Record<string, any> = {
     "en-US": en
 }
 
+/**
+ * AMIS CRUD `syncLocation` serialises the whole CRUD query — including static
+ * defaultParams such as searchIdentity/showColumns/searchObject — into the URL.
+ * Those are API plumbing, not filters: drop them so deep links stay short
+ * (?inboundPlanOrderStatus=NEW) and never carry the column schema.
+ */
+const STATIC_QUERY_KEYS = new Set([
+    "searchIdentity",
+    "showColumns",
+    "searchObject",
+    "orderBy",
+    "orderDir"
+])
+
+function stripStaticQueryParams(link: string): string {
+    const queryIndex = link.indexOf("?")
+    if (queryIndex < 0) {
+        return link
+    }
+    const hashIndex = link.indexOf("#", queryIndex)
+    const path = link.slice(0, queryIndex)
+    const queryString = link.slice(queryIndex + 1, hashIndex >= 0 ? hashIndex : undefined)
+    const hash = hashIndex >= 0 ? link.slice(hashIndex) : ""
+    const query = qs.parse(queryString)
+    let removed = false
+    Object.keys(query).forEach((key) => {
+        if (STATIC_QUERY_KEYS.has(key.split("[")[0])) {
+            delete query[key]
+            removed = true
+        }
+    })
+    if (!removed) {
+        return link
+    }
+    const rest = qs.stringify(query)
+    return rest ? `${path}?${rest}${hash}` : `${path}${hash}`
+}
+
 @inject("store")
 // @ts-ignore
 @withRouter
@@ -99,7 +137,7 @@ export default class AMisRenderer extends React.Component<RendererProps, any> {
                         return history.goBack()
                     }
                     history[replace ? "replace" : "push"](
-                        normalizeLink(location)
+                        stripStaticQueryParams(normalizeLink(location))
                     )
                 }),
             isCurrentUrl: (to: string) => {

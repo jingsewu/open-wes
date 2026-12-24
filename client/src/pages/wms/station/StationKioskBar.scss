@@ -1,0 +1,45 @@
+.station-kiosk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex: none;
+    min-height: 56px;
+    padding: 8px 24px;
+    background: #fff;
+    border-bottom: 1px solid #e4e8ee;
+}
+
+.station-kiosk-bar__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.station-kiosk-bar__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.station-kiosk-bar__back:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.station-kiosk-bar__back:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}

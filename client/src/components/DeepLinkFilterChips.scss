@@ -1,0 +1,55 @@
+/* Clearable filter bar shown above a list opened from a dashboard deep link. */
+
+.owes-deeplink-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--chrome-border, #e4e8ee);
+    background: var(--colors-brand-10, #eff6ff);
+    font-size: 12px;
+    color: var(--colors-neutral-text-3, #334155);
+}
+
+.owes-deeplink-bar__label {
+    font-weight: 600;
+    color: var(--colors-neutral-text-4, #475569);
+}
+
+.owes-deeplink-bar__chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border: 1px solid var(--colors-brand-9, #dbeafe);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--colors-brand-5, #2563eb);
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.owes-deeplink-bar__clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    margin-left: auto;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--colors-brand-5, #2563eb);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.owes-deeplink-bar__clear:hover {
+    background: var(--colors-brand-9, #dbeafe);
+}
+
+.owes-deeplink-bar__clear:focus-visible {
+    outline: 2px solid var(--colors-brand-5, #2563eb);
+    outline-offset: 2px;
+}

@@ -1,4 +1,5 @@
 import schema2component from "@/utils/schema2component"
+import { withDeepLinkFilters } from "@/components/DeepLinkFilterChips"
 import { true_false_options } from "@/utils/commonContants"
 import {
     api_crud_search_by_warehouseCode,
@@ -127,7 +128,14 @@ const schema = crudPage({
     pageActions: [add],
     tableActions,
     rowActions: [detailButton(detailDrawer)],
-    empty: "emptyState.outboundPlanOrder"
+    empty: "emptyState.outboundPlanOrder",
+    syncLocation: true
 })
 
-export default schema2component(schema)
+export default withDeepLinkFilters(schema2component(schema), [
+    {
+        param: "outboundPlanOrderStatus",
+        labelKey: "table.status",
+        valueLabels: outboundPlanOrderStatus.labels
+    }
+])

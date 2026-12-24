@@ -205,6 +205,35 @@
     border-left: 1px solid var(--dash-rule);
 }
 
+.dash-kpi--link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.dash-kpi--link:hover {
+    background: #f8fafc;
+}
+
+.dash-kpi--link:focus-visible {
+    outline: 2px solid var(--dash-in);
+    outline-offset: -2px;
+}
+
+.dash-kpi__go {
+    margin-left: auto;
+    flex: none;
+    color: var(--dash-faint);
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.dash-kpi--link:hover .dash-kpi__go,
+.dash-kpi--link:focus-visible .dash-kpi__go {
+    color: var(--dash-in);
+    transform: translateX(2px);
+}
+
 .dash-kpi__label {
     display: flex;
     align-items: center;
@@ -512,12 +541,39 @@
 }
 
 .dash-status li {
+    min-width: 0;
+}
+
+.dash-status__item,
+.dash-status__link {
     display: flex;
     align-items: center;
     gap: 7px;
     min-width: 0;
     font-size: 11.5px;
     line-height: 1.3;
+}
+
+.dash-status__link {
+    margin: -2px -4px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.dash-status__link:hover {
+    background: #f1f5f9;
+}
+
+.dash-status__link:hover .dash-status__label {
+    color: var(--dash-ink);
+}
+
+.dash-status__link:focus-visible {
+    outline: 2px solid var(--dash-in);
+    outline-offset: 2px;
 }
 
 .dash-status__key {

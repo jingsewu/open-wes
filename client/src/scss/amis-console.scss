@@ -12,9 +12,11 @@
 :root,
 .AMISCSSWrapper {
     /* ── Brand: one blue ─────────────────────────────────────────────── */
-    --colors-brand-4: #1d4ed8;
+    /* #2563eb keeps white text on primary and blue text on white at 5.2:1
+       (WCAG AA). Hover darkens instead of lightening for the same reason. */
+    --colors-brand-4: #1e40af;
     --colors-brand-5: #2563eb;
-    --colors-brand-6: #3b82f6;
+    --colors-brand-6: #1d4ed8;
     --colors-brand-9: #dbeafe;
     --colors-brand-10: #eff6ff;
 
@@ -278,6 +280,21 @@
 
 .cxd-Table .cxd-Button--link.owes-action--danger:hover {
     color: var(--colors-error-5);
+}
+
+/* Disabled actions stay legible but read as unavailable (bulk actions with
+   no selection, guarded row actions). */
+.cxd-Button.is-disabled,
+.cxd-Button[disabled] {
+    cursor: not-allowed;
+}
+
+.cxd-Button--link.is-disabled,
+.cxd-Button--link[disabled],
+.cxd-Button--link.is-disabled:hover,
+.cxd-Button--link[disabled]:hover {
+    color: var(--colors-neutral-text-6) !important;
+    opacity: 1;
 }
 
 .cxd-Button:focus-visible,

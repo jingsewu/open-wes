@@ -5,7 +5,7 @@
 
 export const colors = {
     /* Brand */
-    primary: "#3b82f6",
+    primary: "#2563eb",
     primaryLight: "#60a5fa",
     primaryDark: "#1d4ed8",
     success: "#10b981",

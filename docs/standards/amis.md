@@ -231,6 +231,12 @@ can be declared as `{ name, label, hidden: true, searchable: ... }` and kept in
   the auto-filter toolbar.
 - Query values are ordinary search params, identical to what the column names
   produced before the migration.
+- Deep links from the dashboard pre-apply one filter via the URL query
+  (`?inboundPlanOrderStatus=NEW`). Those pages pass `crudPage({ syncLocation: true })`
+  and wrap the component with `withDeepLinkFilters` so the active filter is shown
+  as a clearable chip above the page. `AMisRenderer` strips the static
+  `searchIdentity`/`showColumns`/`searchObject` params that AMIS would otherwise
+  serialise into the URL.
 
 ## 6. Forms and drawers
 

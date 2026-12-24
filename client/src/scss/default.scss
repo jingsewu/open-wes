@@ -1,13 +1,17 @@
-/* 主题色 */
-$color-primary: #3b82f6;
-$color-primary-light: #60a5fa;
-$color-primary-dark: #1d4ed8;
+/* 主题色
+   Primary blue is #2563eb so white text on it and blue text on white both
+   pass WCAG AA (5.2:1). Hover/active are darker, never lighter. */
+$color-primary: #2563eb;
+$color-primary-hover: #1d4ed8;
+$color-primary-active: #1e40af;
+$color-primary-light: #60a5fa; // decorative highlight only — not text or fills behind white text
+$color-primary-dark: #1d4ed8; // gradient end / pressed tone
 
 /* 提示颜色 */
 $color-success: #10b981;
 $color-danger: #ef4444;
 $color-warning: #f59e0b;
-$color-bright: #3b82f6;
+$color-bright: #2563eb;
 $color-info: #0ea5e9;
 
 /* 常规颜色 */

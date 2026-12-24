@@ -10,7 +10,8 @@ import {
 } from "chart.js"
 import type {Chart, ChartData, ChartOptions, Plugin, ScriptableContext, TooltipModel} from "chart.js"
 import {Line} from "react-chartjs-2"
-import {AlertTriangle, RefreshCw} from "lucide-react"
+import {AlertTriangle, ArrowRight, RefreshCw} from "lucide-react"
+import {Link} from "react-router-dom"
 import request from "@/utils/requestInterceptor"
 import {colors, radius, spacing, shadows, fontSizes} from "@/theme"
 import "@/scss/dashboard.scss"
@@ -25,6 +26,21 @@ const API = {
     flow: "/wms/api/dashboard/hourly-flow",
     operators: "/wms/api/dashboard/operator-ranking",
     workstations: "/wms/api/dashboard/workstation-tasks",
+}
+
+// Target lists for deep links; the query parameter name matches each list's
+// status filter field so the AMIS CRUD opens pre-filtered (syncLocation).
+const LIST_PATHS = {
+    inboundOrders: "/wms/data-center/inbound/inbound-plan-order",
+    outboundOrders: "/wms/data-center/outbound/outbound-plan-order",
+    workstations: "/wms/config-center/basic/work-station",
+}
+
+const INBOUND_STATUS_PARAM = "inboundPlanOrderStatus"
+const OUTBOUND_STATUS_PARAM = "outboundPlanOrderStatus"
+
+function statusListUrl(listPath: string, paramName: string, status: string): string {
+    return `${listPath}?${paramName}=${encodeURIComponent(status)}`
 }
 
 interface ApiEnvelope<T> {
@@ -153,6 +169,8 @@ interface Segment {
     label: string
     color: string
     value: number
+    /** Backend status value this segment filters to on the matching list. */
+    status?: string
 }
 
 // Two one-hue ordinal ramps: inbound is blue, outbound is amber, so the
@@ -169,7 +187,8 @@ const INBOUND_GROUPS: StatusGroup[] = [
 const OUTBOUND_GROUPS: StatusGroup[] = [
     {key: "new", labelKey: "dashboard.statusNew", color: "#f1c98f", statuses: ["NEW"]},
     {key: "short-waiting", labelKey: "dashboard.statusShortWaiting", color: "#e6a94f", statuses: ["SHORT_WAITING"]},
-    {key: "allocated", labelKey: "dashboard.statusAllocated", color: "#d18a2c", statuses: ["ASSIGNED", "DISPATCHED"]},
+    {key: "assigned", labelKey: "dashboard.statusAllocated", color: "#d18a2c", statuses: ["ASSIGNED"]},
+    {key: "dispatched", labelKey: "dashboard.statusDispatched", color: "#c17e1e", statuses: ["DISPATCHED"]},
     {key: "picking", labelKey: "dashboard.statusPicking", color: "#b06a12", statuses: ["PICKING"]},
     {key: "picked", labelKey: "dashboard.statusPicked", color: "#8a4a05", statuses: ["PICKED"]},
     {key: "canceled", labelKey: "dashboard.statusCanceled", color: "#b6bfcc", statuses: ["CANCELED"]},
@@ -209,6 +228,7 @@ function buildSegments(
                 label: translate(group.labelKey),
                 color: group.color,
                 value,
+                status: group.statuses.length === 1 ? group.statuses[0] : undefined,
             })
         }
     })
@@ -227,6 +247,7 @@ function buildSegments(
                 label: name ? prettifyStatus(name) : translate("dashboard.statusOther"),
                 color: "#94a3b8",
                 value: unknown[name],
+                status: name || undefined,
             })
         }
     })
@@ -319,6 +340,8 @@ function ProgressBlock({
     segments,
     emptyText,
     loading,
+    listPath,
+    paramName,
 }: {
     title: string
     tone: "inbound" | "outbound"
@@ -327,6 +350,8 @@ function ProgressBlock({
     segments: Segment[]
     emptyText: string
     loading: boolean
+    listPath: string
+    paramName: string
 }) {
     const {t} = useTranslation()
     const formatNumber = useNumberFormat()
@@ -363,17 +388,36 @@ function ProgressBlock({
                         ))}
                     </div>
                     <ul className="dash-status">
-                        {segments.map((segment) => (
-                            <li key={segment.key}>
-                                <span
-                                    className="dash-status__key"
-                                    style={{background: segment.color}}
-                                    aria-hidden="true"
-                                />
-                                <span className="dash-status__label">{segment.label}</span>
-                                <span className="dash-status__value">{formatNumber(segment.value)}</span>
-                            </li>
-                        ))}
+                        {segments.map((segment) => {
+                            const content = (
+                                <>
+                                    <span
+                                        className="dash-status__key"
+                                        style={{background: segment.color}}
+                                        aria-hidden="true"
+                                    />
+                                    <span className="dash-status__label">{segment.label}</span>
+                                    <span className="dash-status__value">
+                                        {formatNumber(segment.value)}
+                                    </span>
+                                </>
+                            )
+                            return (
+                                <li key={segment.key}>
+                                    {segment.status ? (
+                                        <Link
+                                            className="dash-status__link"
+                                            to={statusListUrl(listPath, paramName, segment.status)}
+                                            aria-label={`${segment.label} ${formatNumber(segment.value)} · ${t("dashboard.openList")}`}
+                                        >
+                                            {content}
+                                        </Link>
+                                    ) : (
+                                        <span className="dash-status__item">{content}</span>
+                                    )}
+                                </li>
+                            )
+                        })}
                     </ul>
                 </React.Fragment>
             ) : (
@@ -912,10 +956,15 @@ export default function WmsDashboard() {
                                   })}
                         </p>
                     </div>
-                    <div className="dash-kpi">
+                    <Link
+                        className="dash-kpi dash-kpi--link"
+                        to={statusListUrl(LIST_PATHS.inboundOrders, INBOUND_STATUS_PARAM, "ACCEPTING")}
+                        aria-label={`${t("dashboard.receivingNow")} ${formatNumber(receivingNow)} · ${t("dashboard.openList")}`}
+                    >
                         <p className="dash-kpi__label">
                             <span className="dash-kpi__lamp dash-kpi__lamp--in" aria-hidden="true" />
                             {t("dashboard.receivingNow")}
+                            <ArrowRight size={13} className="dash-kpi__go" aria-hidden="true" />
                         </p>
                         <KpiValue loading={loading}>{formatNumber(receivingNow)}</KpiValue>
                         <p className="dash-kpi__sub">
@@ -925,11 +974,16 @@ export default function WmsDashboard() {
                                       value: formatNumber(inboundTotal),
                                   })}
                         </p>
-                    </div>
-                    <div className="dash-kpi">
+                    </Link>
+                    <Link
+                        className="dash-kpi dash-kpi--link"
+                        to={statusListUrl(LIST_PATHS.outboundOrders, OUTBOUND_STATUS_PARAM, "PICKING")}
+                        aria-label={`${t("dashboard.pickingNow")} ${formatNumber(pickingNow)} · ${t("dashboard.openList")}`}
+                    >
                         <p className="dash-kpi__label">
                             <span className="dash-kpi__lamp dash-kpi__lamp--out" aria-hidden="true" />
                             {t("dashboard.pickingNow")}
+                            <ArrowRight size={13} className="dash-kpi__go" aria-hidden="true" />
                         </p>
                         <KpiValue loading={loading}>{formatNumber(pickingNow)}</KpiValue>
                         <p className="dash-kpi__sub">
@@ -939,15 +993,20 @@ export default function WmsDashboard() {
                                       value: formatNumber(outboundTotal),
                                   })}
                         </p>
-                    </div>
-                    <div className="dash-kpi">
+                    </Link>
+                    <Link
+                        className="dash-kpi dash-kpi--link"
+                        to={LIST_PATHS.workstations}
+                        aria-label={`${t("dashboard.activeStations")} ${formatNumber(activeStations)} · ${t("dashboard.openList")}`}
+                    >
                         <p className="dash-kpi__label">
                             <span className="dash-kpi__lamp dash-kpi__lamp--station" aria-hidden="true" />
                             {t("dashboard.activeStations")}
+                            <ArrowRight size={13} className="dash-kpi__go" aria-hidden="true" />
                         </p>
                         <KpiValue loading={loading}>{formatNumber(activeStations)}</KpiValue>
                         <p className="dash-kpi__sub">{t("dashboard.activeStationsSub")}</p>
-                    </div>
+                    </Link>
                 </section>
 
                 <div className="dash-row dash-row--primary">
@@ -1052,6 +1111,8 @@ export default function WmsDashboard() {
                             segments={inboundSegments}
                             emptyText={t("dashboard.noInbound")}
                             loading={loading}
+                            listPath={LIST_PATHS.inboundOrders}
+                            paramName={INBOUND_STATUS_PARAM}
                         />
                         <ProgressBlock
                             title={t("dashboard.outboundOrders")}
@@ -1061,6 +1122,8 @@ export default function WmsDashboard() {
                             segments={outboundSegments}
                             emptyText={t("dashboard.noOutbound")}
                             loading={loading}
+                            listPath={LIST_PATHS.outboundOrders}
+                            paramName={OUTBOUND_STATUS_PARAM}
                         />
                     </section>
                 </div>

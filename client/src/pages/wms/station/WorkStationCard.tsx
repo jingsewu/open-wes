@@ -7,6 +7,7 @@ import * as images from "@/icon/station"
 import {CustomActionType} from "@/pages/wms/station/instances/outbound/customActionType"
 import {useWorkStation, observer} from "@/pages/wms/station/state"
 import StationCard from "@/pages/wms/station/widgets/StationCard"
+import StationKioskBar from "@/pages/wms/station/StationKioskBar"
 
 export const WORK_STATION_PATH_PREFIX = "/wms/workStation"
 
@@ -189,7 +190,8 @@ const Station = observer((props: any) => {
     }
 
     return (
-        <div className="site-card-wrapper" style={{ backgroundColor: "#fff", minHeight: "100%" }}>
+        <div className="site-card-wrapper" style={{ backgroundColor: "#fff", minHeight: "100vh" }}>
+            <StationKioskBar />
             {showUnbindBanner && (
                 <div
                     style={{

@@ -1,8 +1,10 @@
-import { Form, Input, Modal } from "antd"
-import React from "react"
+import { Alert, Form, Input, Modal } from "antd"
+import React, { useState } from "react"
 import request from "@/utils/requestInterceptor"
 import Message, { MessageType } from "@/pages/wms/station/widgets/message"
 import { useTranslation } from "react-i18next"
+
+const PASSWORD_MIN_LENGTH = 8
 
 interface ChangePasswordFormProps {
     isModalOpen: boolean
@@ -10,6 +12,24 @@ interface ChangePasswordFormProps {
     /** When true the user must change the password before continuing; closing is disabled. */
     forced?: boolean
     onSuccess?: () => void
+}
+
+interface PasswordApiResult {
+    code?: string
+    msg?: string
+    status?: string
+    description?: string
+}
+
+interface PasswordApiResponse {
+    status?: number
+    data?: PasswordApiResult
+}
+
+interface PasswordFormValues {
+    oldPassword: string
+    newPassword: string
+    confirmNewPassword: string
 }
 
 const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
@@ -20,34 +40,63 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
 }) => {
     const { t } = useTranslation()
     const [form] = Form.useForm()
-    const onFinish = async () => {
-        try {
-            const values = await form.validateFields()
-
-            request({
-                method: "post",
-                url: "/user/api/currentUser/password",
-                data: values
-            })
-                .then((res: any) => {
-                    Message({
-                        type: MessageType.SUCCESS,
-                        content: res.data.msg
-                    })
-                    handleCancel()
-                    onSuccess?.()
-                })
-                .catch((error) => {
-                    console.log("error", error)
-                })
-        } catch (errorInfo) {
-            console.log("Failed:", errorInfo)
-        }
-    }
+    const [submitting, setSubmitting] = useState(false)
+    const [errorMessage, setErrorMessage] = useState("")
 
     const handleCancel = () => {
         form.resetFields()
+        setErrorMessage("")
         onModalCancel()
+    }
+
+    const errorTextFor = (result?: PasswordApiResult): string => {
+        // USE001007: wrong old password, USE001005 / CM010005: new password too short
+        if (result?.status === "USE001007") {
+            return t("changePassword.oldIncorrect")
+        }
+        if (result?.status === "USE001005") {
+            return t("changePassword.minLength")
+        }
+        if (result?.status === "CM010005" && `${result.description || ""}`.includes("8")) {
+            return t("changePassword.minLength")
+        }
+        return t("changePassword.updateFailed")
+    }
+
+    const onFinish = async () => {
+        let values: PasswordFormValues
+        try {
+            values = await form.validateFields()
+        } catch (errorInfo) {
+            // AntD renders field-level messages; nothing else to surface here.
+            return
+        }
+
+        try {
+            setSubmitting(true)
+            setErrorMessage("")
+            const res = (await request({
+                method: "post",
+                url: "/user/api/currentUser/password",
+                data: values,
+                silentError: true
+            })) as PasswordApiResponse
+            const payload = res?.data
+            if (res?.status === 200 && payload?.code === "0") {
+                Message({
+                    type: MessageType.SUCCESS,
+                    content: t("toast.passwordChangeSuccess")
+                })
+                handleCancel()
+                onSuccess?.()
+                return
+            }
+            setErrorMessage(errorTextFor(payload))
+        } catch {
+            setErrorMessage(t("changePassword.updateFailed"))
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     return (
@@ -57,17 +106,40 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
             maskClosable={false}
             closable={!forced}
             keyboard={!forced}
+            okText={t("changePassword.submit")}
+            cancelText={t("common.cancel")}
+            confirmLoading={submitting}
             cancelButtonProps={forced ? { style: { display: "none" } } : undefined}
             onOk={onFinish}
             onCancel={forced ? undefined : handleCancel}
             destroyOnClose={true}
         >
+            {forced && (
+                <Alert
+                    type="info"
+                    showIcon
+                    message={t("changePassword.forcedReason")}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
+            {errorMessage && (
+                <Alert
+                    type="error"
+                    showIcon
+                    role="alert"
+                    message={errorMessage}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
             <Form
                 form={form}
-                name="basic"
+                name="changePassword"
                 labelCol={{ span: 8 }}
                 wrapperCol={{ span: 16 }}
                 onFinish={onFinish}
+                onValuesChange={() => {
+                    if (errorMessage) setErrorMessage("")
+                }}
                 autoComplete="off"
             >
                 <Form.Item
@@ -76,40 +148,44 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
                     rules={[
                         {
                             required: true,
-                            message: "Please input your old password!"
-                        },
-                        { type: "string", min: 8 }
+                            message: t("changePassword.oldRequired")
+                        }
                     ]}
                     getValueFromEvent={(e) => {
                         return e.target.value.trim()
                     }}
                 >
-                    <Input.Password />
+                    <Input.Password autoComplete="current-password" />
                 </Form.Item>
 
                 <Form.Item
                     label={t("form.changePassword.newPassword")}
                     name="newPassword"
+                    extra={t("changePassword.ruleHint")}
                     rules={[
                         {
                             required: true,
-                            message: "Please input your new password!"
+                            message: t("changePassword.newRequired")
                         },
-                        { type: "string", min: 8 }
+                        {
+                            min: PASSWORD_MIN_LENGTH,
+                            message: t("changePassword.minLength")
+                        }
                     ]}
                     getValueFromEvent={(e) => {
                         return e.target.value.trim()
                     }}
                 >
-                    <Input.Password />
+                    <Input.Password autoComplete="new-password" />
                 </Form.Item>
                 <Form.Item
                     label={t("form.changePassword.confirmPassword")}
                     name="confirmNewPassword"
+                    dependencies={["newPassword"]}
                     rules={[
                         {
                             required: true,
-                            message: "Please confirm your password!"
+                            message: t("changePassword.confirmRequired")
                         },
                         {
                             validator: (rule, value, callback) => {
@@ -128,7 +204,7 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
                         return e.target.value.trim()
                     }}
                 >
-                    <Input.Password />
+                    <Input.Password autoComplete="new-password" />
                 </Form.Item>
             </Form>
         </Modal>

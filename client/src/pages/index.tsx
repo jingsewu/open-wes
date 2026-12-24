@@ -283,6 +283,17 @@ class Admin extends React.Component<AdminProps, State> {
                     <Redirect to={`/404`}/>
                 </Switch>
             )
+        } else if (pathname.startsWith("/wms/workStation")) {
+            // Workstation kiosk: the floor UI owns the whole viewport (its own
+            // header and a "Back to console" control) instead of the admin shell.
+            return (
+                <div className="owes-kiosk">
+                    <Switch>
+                        <RouterGuard/>
+                        <Redirect to={`/404`}/>
+                    </Switch>
+                </div>
+            )
         } else {
             return (
                 <>

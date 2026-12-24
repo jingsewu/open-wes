@@ -1,0 +1,96 @@
+/* Monitoring app — embedded Grafana frame and its loading / unavailable states. */
+
+.monitoring-frame {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 100px);
+    border: none;
+}
+
+.monitoring-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: calc(100vh - 160px);
+    padding: 32px;
+    text-align: center;
+    color: var(--colors-neutral-text-3, #334155);
+}
+
+.monitoring-state__spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--colors-neutral-line-7, #e2e8f0);
+    border-top-color: var(--colors-brand-5, #2563eb);
+    border-radius: 50%;
+    animation: monitoring-spin 0.8s linear infinite;
+}
+
+.monitoring-state__icon {
+    color: var(--colors-warning-5, #b45309);
+}
+
+.monitoring-state__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--colors-neutral-text-2, #1e293b);
+}
+
+.monitoring-state__desc {
+    max-width: 480px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--colors-neutral-text-5, #64748b);
+}
+
+.monitoring-state__url {
+    max-width: 480px;
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--colors-neutral-text-6, #94a3b8);
+    overflow-wrap: anywhere;
+}
+
+.monitoring-state__retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    margin-top: 8px;
+    padding: 8px 16px;
+    border: 1px solid var(--colors-brand-5, #2563eb);
+    border-radius: 8px;
+    background: var(--colors-brand-5, #2563eb);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.monitoring-state__retry:hover {
+    border-color: var(--colors-brand-6, #1d4ed8);
+    background: var(--colors-brand-6, #1d4ed8);
+}
+
+.monitoring-state__retry:focus-visible {
+    outline: 2px solid var(--colors-brand-5, #2563eb);
+    outline-offset: 2px;
+}
+
+@keyframes monitoring-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monitoring-state__spinner {
+        animation-duration: 2.4s;
+    }
+}

@@ -1,4 +1,5 @@
 import schema2component from "@/utils/schema2component"
+import { withDeepLinkFilters } from "@/components/DeepLinkFilterChips"
 import {
     auditColumns,
     codeColumn,
@@ -77,9 +78,12 @@ const columns = [
 ]
 
 const closeAction = linkAction({
-    label: "button.close",
+    label: "inbound.closeSelectedLabel",
+    confirmTitle: "inbound.closeSelectedLabel",
     danger: true,
-    confirmText: "confirm.close",
+    confirmText: "inbound.closeSelectedConfirm",
+    disabledOn: "!selectedItems || selectedItems.length === 0",
+    disabledTip: "inbound.closeSelectHint",
     api: {
         method: "post",
         url: api_inbound_plan_order_close,
@@ -307,7 +311,14 @@ const schema = crudPage({
     bulkActions: [closeAction],
     rowActions: [detailButton(detailDrawer)],
     operationWidth: 80,
-    empty: "emptyState.inboundPlanOrder"
+    empty: "emptyState.inboundPlanOrder",
+    syncLocation: true
 })
 
-export default schema2component(schema)
+export default withDeepLinkFilters(schema2component(schema), [
+    {
+        param: "inboundPlanOrderStatus",
+        labelKey: "table.status",
+        valueLabels: inboundPlanOrderStatus.labels
+    }
+])
